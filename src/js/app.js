@@ -10,6 +10,7 @@
 const POLL_MS = 3000;
 const STALE_MS = 15000;
 const LATENCY_POLL_MS = 1000;
+const DEVICES_POLL_MS = 60000;
 
 const State = {
   currentSection: 'dashboard',
@@ -17,6 +18,7 @@ const State = {
   layout: (() => { try { return localStorage.getItem('wm_layout') || 'normal'; } catch (_) { return 'normal'; } })(),
   monitorInterval: null,
   latencyInterval: null,
+  devicesInterval: null,
   polling: false,
   snap: null,
   lastGoodTs: null,
@@ -215,6 +217,26 @@ function startMonitoring() {
   tickMonitor();
   State.monitorInterval = setInterval(tickMonitor, POLL_MS);
   startLatencyPolling();
+  startDevicePolling();
+}
+
+/* Devices KPI: passive neighbour-table read (no packets sent) once a minute. Only the card is updated;
+   the Devices grid still refreshes on Discover so it is not redrawn while the user edits names. */
+function startDevicePolling() {
+  if (DataSource.mode() !== 'live') return;
+  const tick = async () => {
+    try {
+      const r = await DataSource.fetchJSON('api/v1/devices/scan', { method: 'POST', timeout: 30000 });
+      if (r.result.mode === 'unavailable') throw new Error(r.result.error || 'neighbour table unavailable');
+      setText('kpi-devices-value', r.result.data.length);
+      setText('kpi-devices-sub', `${r.new_devices.length} new · auto ${formatTime(new Date())}`);
+    } catch (err) {
+      if (err.status === 409) return; // a manual Discover is running and updates the card itself
+      setText('kpi-devices-sub', `Auto scan failed: ${err.message}`);
+    }
+  };
+  tick();
+  State.devicesInterval = setInterval(tick, DEVICES_POLL_MS);
 }
 
 /* Latency KPI: server-side ICMP ping to 1.1.1.1 (fallback 8.8.8.8), one reading per second. */
