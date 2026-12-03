@@ -64,6 +64,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/><path d="M15 17l3 3m0-3l-3 3"/></svg>
         <span class="nav-label">MySQL MCP</span>
       </a>
+      <a href="#aissh" class="nav-item" id="nav-aissh" data-section="aissh" title="SSH Credentials" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>
+        <span class="nav-label">SSH Credentials</span>
+      </a>
     </nav>
     <div class="sidebar-footer">
       <a href="https://github.com/qmmughal/internet-monitor" target="_blank" rel="noopener noreferrer" class="github-link" title="View on GitHub">
@@ -934,6 +938,148 @@
         </div>
       </div>
     </section>
+
+    <!-- ── SSH CREDENTIALS SECTION ────────────────────────────── -->
+    <section class="section hidden" id="section-aissh">
+      <div class="section-header">
+        <h1>SSH Credentials</h1>
+        <p>Logins the AI uses through <span class="mono">ai-ssh</span> on CT104, relayed via the jump host 10.121.13.186</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Overview</span>
+          <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="ssh-refresh">Refresh</button></div>
+        </div>
+        <p class="small" id="ssh-status" role="status">Loading…</p>
+        <p class="small warn-text" id="ssh-warnings" hidden></p>
+      </div>
+
+      <div class="sec-tabs mt-4" role="tablist" aria-label="SSH credential views">
+        <button type="button" role="tab" class="sec-tab active" data-ssh-tab="hosts" aria-selected="true">Hosts &amp; users</button>
+        <button type="button" role="tab" class="sec-tab" data-ssh-tab="jump" aria-selected="false">Jump &amp; tunnels</button>
+      </div>
+
+      <!-- Hosts & users -->
+      <div class="ora-panel" id="ssh-panel-hosts">
+        <div class="card mt-4">
+          <div class="card-header">
+            <span class="card-title">Hosts</span>
+            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ssh-host-add">Add host</button></div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th scope="col">Alias</th><th scope="col">Target</th><th scope="col">Tunnel</th><th scope="col">State</th><th scope="col">Host key</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="ssh-host-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card mt-4" id="ssh-host-form-card" hidden>
+          <div class="card-header"><span class="card-title" id="ssh-host-form-title">Add host</span></div>
+          <form class="ora-form" id="ssh-host-form" autocomplete="off">
+            <label>Alias
+              <input class="input-sm" type="text" name="alias" required maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,31}" placeholder="5.45" />
+              <span class="muted small">Used by the AI: <span class="mono">ai-ssh &lt;alias&gt; &lt;user&gt; '&lt;cmd&gt;'</span></span>
+            </label>
+            <label>Server IP (Bitel LAN)
+              <input class="input-sm" type="text" name="ip" required maxlength="15" placeholder="10.121.5.45" />
+            </label>
+            <label>SSH port on the server
+              <input class="input-sm" type="number" name="ssh_port" min="1" max="65535" value="22" />
+            </label>
+            <label>Local tunnel port on CT104
+              <input class="input-sm" type="number" name="local_port" min="1024" max="65535" placeholder="auto" />
+              <span class="muted small" id="ssh-host-hint">Empty = first free port from 13313. A new host gets its own tunnel <span class="mono">aissh-&lt;alias&gt;-jump.service</span>.</span>
+            </label>
+            <div class="ora-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ssh-host-cancel">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card mt-4" id="ssh-hostkey-card" hidden>
+          <div class="card-header">
+            <span class="card-title" id="ssh-hostkey-title">Host key</span>
+            <div class="card-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="ssh-hostkey-trust">Trust these keys</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ssh-hostkey-close">Close</button>
+            </div>
+          </div>
+          <div class="info-list" id="ssh-hostkey-body"></div>
+        </div>
+
+        <div class="card mt-4">
+          <div class="card-header">
+            <span class="card-title">Users (one password per login)</span>
+            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ssh-user-add">Add user</button></div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th scope="col">Host</th><th scope="col">User</th><th scope="col">Password</th><th scope="col">Login key</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="ssh-user-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+            </table>
+          </div>
+          <pre class="ora-pre" id="ssh-out" hidden></pre>
+        </div>
+
+        <div class="card mt-4" id="ssh-user-form-card" hidden>
+          <div class="card-header"><span class="card-title" id="ssh-user-form-title">Add user</span></div>
+          <form class="ora-form" id="ssh-user-form" autocomplete="off">
+            <label>Host
+              <select class="select-sm" name="alias" required id="ssh-user-host"></select>
+            </label>
+            <label>Login user
+              <input class="input-sm" type="text" name="user" required maxlength="32" pattern="[A-Za-z0-9_][A-Za-z0-9._-]{0,31}" placeholder="pro_bss" />
+            </label>
+            <div class="ora-field">
+              <label for="ssh-user-password">Password</label>
+              <span class="ora-pw">
+                <input class="input-sm" type="password" name="password" maxlength="256" autocomplete="new-password" id="ssh-user-password" />
+                <button type="button" class="eye-btn" data-eye-input="ssh-user-password" aria-label="Show password" title="Show password"></button>
+              </span>
+              <span class="muted small" id="ssh-user-pw-hint"></span>
+            </div>
+            <div class="ora-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ssh-user-cancel">Cancel</button>
+              <span class="muted small">ai-ssh reads the file on every call — no reload needed.</span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Jump & tunnels -->
+      <div class="ora-panel" id="ssh-panel-jump" hidden>
+        <div class="card mt-4">
+          <div class="card-header"><span class="card-title">Jump host login</span></div>
+          <div class="info-list" id="ssh-jump-body"></div>
+          <form class="ora-form" id="ssh-jump-form" autocomplete="off">
+            <div class="ora-field">
+              <label for="ssh-jump-password">New jump password</label>
+              <span class="ora-pw">
+                <input class="input-sm" type="password" name="password" maxlength="256" autocomplete="new-password" id="ssh-jump-password" required />
+                <button type="button" class="eye-btn" data-eye-input="ssh-jump-password" aria-label="Show password" title="Show password"></button>
+              </span>
+              <span class="muted small">Tested against the jump first; then written to every copy and every tunnel below is restarted (MySQL relays included).</span>
+            </div>
+            <div class="ora-form-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="ssh-jump-test">Test</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save &amp; restart tunnels</button>
+            </div>
+          </form>
+        </div>
+        <div class="card mt-4">
+          <div class="card-header"><span class="card-title">Tunnels through the jump</span></div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th scope="col">Unit</th><th scope="col">Forward</th><th scope="col">Password file</th><th scope="col">State</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="ssh-tunnel-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast notifications -->
@@ -954,6 +1100,7 @@
   <script src="js/wifimgr.js"></script>
   <script src="js/oraclemcp.js"></script>
   <script src="js/mysqlmcp.js"></script>
+  <script src="js/aissh.js"></script>
   <script src="js/app.js?live-scan=2"></script>
 </body>
 </html>

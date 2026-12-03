@@ -46,6 +46,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   WifiManagerView.init();
   OracleMcpView.init(); // not awaited: a slow agent must not delay the dashboard
   MysqlMcpView.init();
+  AiSshView.init();
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
   if (DataSource.mode() === 'live') { // fill the channel map from the OS scan list without a click
@@ -150,6 +151,7 @@ function navigateTo(section) {
   if (section === 'security') SecurityView.show();
   if (section === 'oraclemcp') OracleMcpView.show();
   if (section === 'mysqlmcp') MysqlMcpView.show();
+  if (section === 'aissh') AiSshView.show();
 }
 
 /* ═══════════════════════════════════════════════════════════════
