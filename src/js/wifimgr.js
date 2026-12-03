@@ -11,6 +11,8 @@
 const WifiManagerView = (() => {
   const el = id => document.getElementById(id);
   let _busy = false;
+  let _uplinkBusy = false;
+  const UPLINK_REFRESH_MS = 10000;
 
   function post(path, body, timeout = 90000) {
     const ctrl = new AbortController();
@@ -63,6 +65,52 @@ const WifiManagerView = (() => {
     }
   }
 
+  /* ── Primary / backup uplink switch ─────────────────────────── */
+  const route = r => (r ? `${r.dev} via ${r.gateway} · metric ${r.metric}${r.linkdown ? ' · LINK DOWN' : ''}` : 'none');
+
+  function renderUplink(u) {
+    const sw = el('uplink-backup');
+    sw.checked = !!u.using_backup;
+    sw.disabled = _uplinkBusy || (!u.backup && !u.using_backup);
+    const warn = [
+      u.want_backup && !u.using_backup ? 'backup wanted but not active' : null,
+      u.keeper_error,
+    ].filter(Boolean).map(t => ` · <span class="uplink-warn">${escapeHTML(t)}</span>`).join('');
+    el('uplink-info').innerHTML = `<strong>Primary:</strong> ${escapeHTML(route(u.primary))}<br>`
+      + `<strong>Backup:</strong> ${escapeHTML(route(u.backup))}<br>`
+      + `<strong>Internet now via:</strong> ${escapeHTML(u.active_dev || 'no default route')}`
+      + `${u.using_backup ? ' (backup)' : ' (primary)'}${warn}`;
+  }
+
+  async function refreshUplink() {
+    if (_uplinkBusy) return;
+    try {
+      renderUplink(await DataSource.fetchJSON('api/v1/uplink'));
+    } catch (err) {
+      el('uplink-info').textContent = 'Uplink status unavailable: ' + err.message;
+      el('uplink-backup').disabled = true;
+    }
+  }
+
+  async function switchUplink(on) {
+    const sw = el('uplink-backup');
+    const ask = on
+      ? 'Route all Internet traffic through the backup Wi-Fi?\nIt stays on backup until you switch back (no automatic fallback). The dashboard may pause a few seconds.'
+      : 'Switch Internet back to the primary connection?';
+    if (!confirm(ask)) { sw.checked = !on; return; }
+    _uplinkBusy = true;
+    sw.disabled = true;
+    try {
+      renderUplink(await post('api/v1/uplink', { backup: on }, 20000));
+      Toast.success('Uplink', on ? 'Internet now goes through the backup Wi-Fi' : 'Back on the primary connection');
+    } catch (err) {
+      Toast.error('Uplink switch failed', err.message);
+    } finally {
+      _uplinkBusy = false;
+      refreshUplink();
+    }
+  }
+
   async function connect(ssid, password) {
     if (_busy || !ssid) return;
     setBusy(true, `Connecting to ${ssid}… (up to a minute; the dashboard may pause)`);
@@ -104,7 +152,10 @@ const WifiManagerView = (() => {
       else connect(b.dataset.ssid, '');
     });
     el('wifi-ssid').addEventListener('focus', fillSuggestions);
+    el('uplink-backup').addEventListener('change', e => switchUplink(e.target.checked));
     refresh();
+    refreshUplink();
+    setInterval(refreshUplink, UPLINK_REFRESH_MS);
   }
 
   return { init, refresh };

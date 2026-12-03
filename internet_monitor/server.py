@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
-from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, standards, survey, wifimgr
+from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, standards, survey, uplink, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -112,7 +112,7 @@ class App:
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
-                 pinger=None) -> None:
+                 pinger=None, uplink=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -126,6 +126,7 @@ class App:
                                           thresholds=self.cfg["thresholds"])
         self.collector = collector
         self.pinger = pinger
+        self.uplink = uplink
         self.cache = TTLCache()
         self.locks = {k: threading.Lock() for k in ("diagnostics", "speedtest", "devices", "survey", "ai", "security")}
         self.audit_fn = audit_fn or audit.run_audit
@@ -144,6 +145,7 @@ class App:
         self.locks["apps"] = threading.Lock()
         self.locks["wifi_scan"] = threading.Lock()
         self.locks["wifi_manage"] = threading.Lock()
+        self.locks["uplink"] = threading.Lock()
         self.wifi_manager = wifi_manager or wifimgr.WpaManager()
 
     # ── helpers ─────────────────────────────────────────────────
@@ -247,6 +249,14 @@ class App:
             if self.pinger is None:
                 return 200, {"mode": "unavailable", "error": "pinger not running"}
             return 200, self.pinger.status()
+        if path == "/api/v1/uplink":
+            if self.demo or self.uplink is None:
+                return 200, {"mode": "unavailable",
+                             "error": "uplink switch is disabled in demo mode" if self.demo else "uplink switch not running"}
+            try:
+                return 200, self.uplink.status()
+            except uplink.UplinkError as exc:
+                return 503, {"error": str(exc)}
         if path == "/api/v1/wifi/interfaces":
             return 200, self._wifi().to_dict()
         if path == "/api/v1/wifi/signal":
@@ -432,6 +442,23 @@ class App:
                         self.cache._data.pop(key, None)
                 return 200, result
             return self._exclusive("wifi_manage", run_manage)
+
+        if path == "/api/v1/uplink":
+            if self.demo or self.uplink is None:
+                return 400, {"error": "uplink switch is disabled in demo mode" if self.demo else "uplink switch not running"}
+            on = b.get("backup")
+            if not isinstance(on, bool):
+                raise ValueError("'backup' must be true or false")
+
+            def run_uplink():
+                try:
+                    result = self.uplink.set_backup(on)
+                except uplink.UplinkError as exc:
+                    return 502, {"error": str(exc)}
+                with self.cache._lock:  # default route changed
+                    self.cache._data.pop("route", None)
+                return 200, result
+            return self._exclusive("uplink", run_uplink)
 
         if path == "/api/v1/diagnostics":
             if self.demo:
@@ -682,6 +709,7 @@ def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_r
           collect: bool = True, interval_s: Optional[float] = None, mqtt: bool = False) -> int:
     from .collector import Collector
     from .pinger import Pinger
+    from .uplink import UplinkError, UplinkSwitch
 
     if not is_loopback(host) and not allow_remote:
         print(f"Refusing to bind to {host}: the API is unauthenticated. Use --allow-remote only on a trusted network.")
@@ -712,6 +740,15 @@ def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_r
         pinger = Pinger()
         app.pinger = pinger
         pinger.start()
+    switch = None
+    if not demo:  # primary/backup uplink switch; always starts on the primary path
+        try:
+            switch = UplinkSwitch()
+            switch.start()
+            app.uplink = switch
+        except UplinkError as exc:
+            print(f"Uplink switch disabled: {exc}")
+            switch = None
     httpd = ThreadingHTTPServer((host, port), make_handler(app, allow_remote))
     httpd.daemon_threads = True
     shown = f"[{host}]" if ":" in host else host
@@ -732,6 +769,8 @@ def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_r
             collector.stop()
         if pinger:
             pinger.stop()
+        if switch:
+            switch.stop()
         if publisher:
             publisher.stop()
         httpd.server_close()

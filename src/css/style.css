@@ -1192,6 +1192,11 @@ code {
 }
 .device-card .sim-tag { margin-bottom: 6px; }
 .conn-badge { margin-left: 4px; font-size: 10px; }
+.uplink-row { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 10px 16px; margin: 6px 0; border: 1px solid var(--border, rgba(255,255,255,.08)); border-radius: 10px; }
+.uplink-row strong { font-weight: 600; }
+.uplink-switch { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.uplink-warn { color: var(--accent-warn); }
 
 .mode-pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg-input); }
 .mode-live { color: var(--accent-3); }
