@@ -24,6 +24,7 @@ const OracleMcpView = (() => {
   let _editing = null;      // connection name being edited, null = adding
   let _editingTns = null;   // alias being edited, null = adding
   let _tnsMode = 'builder';
+  let _nameAuto = false;  // name follows the db_user rule until the user types their own
   let _loaded = false;
   const _hideTimers = {};
 
@@ -184,9 +185,35 @@ const OracleMcpView = (() => {
     if (c) f.alias.value = c.alias;
     f.password.required = !c;
     el('ora-pw-hint').textContent = c ? 'Leave empty to keep the current password.' : 'Required for a new connection.';
+    _nameAuto = !c;  // new: generate the name; edit: keep it, but offer the rule's name
+    updateNameSuggestion();
     setInputEye('ora-conn-password', false);
     el('ora-conn-form-card').hidden = false;
     f.name.focus();
+  }
+
+  /** Rule: <db>_<user>, db = TNS service name (or SID / alias), lowercase, [a-z][a-z0-9_]{0,39}. */
+  function suggestName() {
+    const f = el('ora-conn-form');
+    const a = _tns.find(x => x.alias === f.alias.value);
+    const db = (a && (a.service_name || a.sid)) || f.alias.value || '';
+    const user = f.username.value.trim();
+    if (!db || !user) return '';
+    return `${db}_${user}`.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_')
+      .replace(/^[^a-z]+/, '').slice(0, 40).replace(/_+$/, '');
+  }
+
+  function updateNameSuggestion(fill = true) {
+    const f = el('ora-conn-form');
+    const s = suggestName();
+    if (_nameAuto && fill) f.name.value = s;
+    const differs = !!s && s !== f.name.value;
+    el('ora-name-hint').textContent = _nameAuto
+      ? 'Auto: TNS service + Oracle user (db_user). Type here to use your own name.'
+      : (differs ? 'Custom name. The rule would give:' : 'Used by the AI as connection. Rule: db_user.');
+    const btn = el('ora-name-suggest');
+    btn.hidden = !differs;
+    btn.textContent = `Use ${s}`;
   }
 
   async function saveConn(e) {
@@ -419,6 +446,15 @@ const OracleMcpView = (() => {
     el('ora-conn-form').name.addEventListener('input', e => {  // names are lowercase; fix as the user types
       const v = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_');
       if (v !== e.target.value) e.target.value = v;
+      _nameAuto = !_editing && v === '';  // typing switches auto off; clearing a new name switches it back on
+      updateNameSuggestion(false);       // but never refill the field the user is typing in
+    });
+    el('ora-conn-form').alias.addEventListener('change', () => updateNameSuggestion());
+    el('ora-conn-form').username.addEventListener('input', () => updateNameSuggestion());
+    el('ora-name-suggest').addEventListener('click', () => {
+      el('ora-conn-form').name.value = suggestName();
+      _nameAuto = !_editing;
+      updateNameSuggestion();
     });
     el('ora-conn-detail-close').addEventListener('click', () => { el('ora-conn-detail').hidden = true; });
     document.querySelector('[data-eye-input="ora-conn-password"]').addEventListener('click', () =>

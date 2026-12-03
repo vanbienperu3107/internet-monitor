@@ -1508,6 +1508,7 @@ code {
 .ora-form label, .ora-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
 .ora-form label[hidden] { display: none; }
 .quality-pill[hidden] { display: none; } /* the pill's display:inline-block would otherwise override [hidden] */
+#section-oraclemcp .btn[hidden] { display: none; } /* .btn's display:inline-flex would otherwise override [hidden] */
 .ora-wide, .ora-form-actions { grid-column: 1 / -1; }
 .ora-form-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ora-pw { display: inline-flex; align-items: center; gap: 6px; }
