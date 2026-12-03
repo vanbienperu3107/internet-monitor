@@ -19,12 +19,14 @@ const AiSshView = (() => {
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>';
   const JUMP_KEY = '__jump__';
+  const SOURCE = { '1password': 'from 1Password', manual: 'typed here', migrated: 'migrated from file' };
 
   let _hosts = [];
   let _jump = null;
   let _editingHost = null;   // alias being edited, null = adding
   let _editingUser = null;   // {alias, user} being edited, null = adding
   let _scan = null;          // last host key scan
+  let _op = null;            // last 1Password lookup {ip, alias, suggested_alias, logins}
   let _loaded = false;
   const _hideTimers = {};
 
@@ -60,7 +62,10 @@ const AiSshView = (() => {
     try {
       const s = await get('status');
       el('ssh-status').innerHTML = `<strong>Jump:</strong> <span class="mono">${esc(s.jump)}</span>`
-        + ` · ${s.hosts} host(s) · ${s.users} user(s) · tunnels ${s.tunnels_active}/${s.tunnels} active`;
+        + ` · ${s.hosts} host(s) · ${s.users} user(s) · tunnels ${s.tunnels_active}/${s.tunnels} active`
+        + ` · passwords: ${s.storage === 'ERROR' ? '<span class="warn-text">DB error</span>' : esc(s.storage || '')}`;
+      el('ssh-op-state').textContent = s.onepassword ? '1Password connected' : '1Password not configured';
+      el('ssh-op-get').disabled = !s.onepassword;
       const w = s.warnings || [];
       el('ssh-warnings').hidden = !w.length;
       el('ssh-warnings').textContent = w.length ? 'Warnings: ' + w.join(' · ') : '';
@@ -227,7 +232,7 @@ const AiSshView = (() => {
     _hosts.forEach(h => (h.users || []).forEach(u => rows.push(`
       <tr>
         <td class="mono">${esc(h.alias)}</td>
-        <td><strong class="mono">${esc(u.user)}</strong></td>
+        <td><strong class="mono">${esc(u.user)}</strong><br><span class="muted small">${esc(SOURCE[u.source] || u.source || '')}</span></td>
         <td>${pwCell(pwKey(h.alias, u.user), u.password_set)}</td>
         <td>${keyCell(h, u)}</td>
         <td class="ora-actions">
@@ -329,6 +334,64 @@ const AiSshView = (() => {
     navigator.clipboard.writeText(u.key.public_key).then(
       () => Toast.success('Copied', 'Public key copied'),
       () => showOut(u.key.public_key));
+  }
+
+  /* ── 1Password ─────────────────────────────────────────────── */
+  async function opLookup(e) {
+    e.preventDefault();
+    const ip = el('ssh-op-form').ip.value.trim();
+    const btn = el('ssh-op-get');
+    btn.disabled = true;
+    el('ssh-op-result').hidden = true;
+    try {
+      _op = await post('op/lookup', { ip }, 70000);
+      el('ssh-op-host').innerHTML = _op.alias
+        ? `Host already configured as <strong class="mono">${esc(_op.alias)}</strong> — the chosen login is added to it (or updated).`
+        : `New host: a tunnel to <span class="mono">${esc(_op.ip)}</span> is created with the alias below.`;
+      el('ssh-op-alias-wrap').hidden = !!_op.alias;
+      el('ssh-op-alias').value = _op.suggested_alias || '';
+      el('ssh-op-tbody').innerHTML = _op.logins.length ? _op.logins.map((l, i) => `
+        <tr>
+          <td><input type="radio" name="ssh-op-pick" value="${i}" ${l.valid_user ? '' : 'disabled'} aria-label="Choose ${esc(l.username)}" /></td>
+          <td class="mono">${esc(l.username)}${l.valid_user ? '' : ' <span class="warn-text small">not usable as a login name</span>'}</td>
+          <td>${esc(l.item)}</td><td>${esc(l.vault)}</td><td>${esc(l.section || '—')}</td>
+          <td class="small">${esc((l.updated_at || '').slice(0, 10))}</td>
+        </tr>`).join('') : `<tr><td colspan="6" class="empty-state">No 1Password login mentions ${esc(_op.ip)}</td></tr>`;
+      const usable = _op.logins.map((l, i) => l.valid_user ? i : -1).filter(i => i >= 0);
+      if (usable.length === 1) document.querySelector(`input[name="ssh-op-pick"][value="${usable[0]}"]`).checked = true;
+      el('ssh-op-import').disabled = usable.length !== 1;
+      el('ssh-op-result').hidden = false;
+    } catch (err) {
+      Toast.error('1Password lookup failed', err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function opImport() {
+    const pick = document.querySelector('input[name="ssh-op-pick"]:checked');
+    if (!_op || !pick) return;
+    const login = _op.logins[Number(pick.value)];
+    const alias = _op.alias || el('ssh-op-alias').value.trim();
+    const what = _op.alias ? `host ${_op.alias}` : `NEW host ${alias} (${_op.ip}, new tunnel)`;
+    if (!confirm(`Import ${login.username} from "${login.item}" into ${what}?\nThe password is stored encrypted, then the login is tested.`)) return;
+    const btn = el('ssh-op-import');
+    btn.disabled = true;
+    Toast.info('1Password', `Importing ${login.username}@${alias}…`);
+    try {
+      const r = await post('op/import', { ip: _op.ip, ref: login.ref, alias }, 150000);
+      const t = r.test || {};
+      if (t.ok) Toast.success('Imported', `${r.user}@${r.alias} — login OK`);
+      else Toast.warning('Imported, but the login test failed', `${r.user}@${r.alias}`);
+      showOut([...(r.notes || []), `$ ai-ssh ${r.alias} ${r.user} 'id -un; hostname'`, t.output || ''].join('\n'));
+      el('ssh-op-result').hidden = true;
+      el('ssh-op-form').reset();
+      refreshAll();
+    } catch (err) {
+      Toast.error('Import failed', err.message);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   /* ── Jump & tunnels ───────────────────────────────────────── */
@@ -464,6 +527,9 @@ const AiSshView = (() => {
     el('ssh-host-form').addEventListener('submit', saveHost);
     el('ssh-hostkey-trust').addEventListener('click', trustHostKey);
     el('ssh-hostkey-close').addEventListener('click', () => { el('ssh-hostkey-card').hidden = true; });
+    el('ssh-op-form').addEventListener('submit', opLookup);
+    el('ssh-op-import').addEventListener('click', opImport);
+    el('ssh-op-tbody').addEventListener('change', () => { el('ssh-op-import').disabled = false; });
     el('ssh-user-add').addEventListener('click', () => openUserForm(el('ssh-user-host').value, null));
     el('ssh-user-cancel').addEventListener('click', () => { el('ssh-user-form').reset(); el('ssh-user-form-card').hidden = true; });
     el('ssh-user-form').addEventListener('submit', saveUser);

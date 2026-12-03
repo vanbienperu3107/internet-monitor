@@ -24,6 +24,7 @@ POST_PATHS = {
     "users/save": 15, "users/delete": 15, "users/reveal": 15, "users/test": 70,
     "keys/push": 150, "keys/test": 70, "keys/remove": 70,
     "jump/reveal": 15, "jump/test": 40, "jump/save": 90, "tunnels/restart": 40,
+    "op/lookup": 70, "op/import": 150,
 }
 DEFAULT_TOKEN_FILE = "/etc/internet-monitor/ai-ssh-admin.token"
 

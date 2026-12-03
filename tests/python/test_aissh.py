@@ -103,12 +103,14 @@ def test_only_listed_paths_reach_the_agent(agent):
     app = make_app(ssh_admin=agent.admin)
     assert app.get("/api/v1/aissh/hosts") == (200, {"ok": True, "path": "/v1/hosts"})
     assert app.post("/api/v1/aissh/keys/push", {}) == (200, {"ok": True, "path": "/v1/keys/push"})
+    assert app.post("/api/v1/aissh/op/lookup", {}) == (200, {"ok": True, "path": "/v1/op/lookup"})
+    assert app.post("/api/v1/aissh/op/import", {}) == (200, {"ok": True, "path": "/v1/op/import"})
     for path in ("/api/v1/aissh/../v1/status", "/api/v1/aissh/users/reveal/x", "/api/v1/aissh/keys/private",
                  "/api/v1/aissh/admin", "/api/v1/aissh/"):
         assert app.post(path, {})[0] == 404
         assert app.get(path)[0] == 404
     assert app.get("/api/v1/aissh/jump/save")[0] == 404  # POST-only action via GET
-    assert [c[1] for c in agent.calls] == ["/v1/hosts", "/v1/keys/push"]
+    assert [c[1] for c in agent.calls] == ["/v1/hosts", "/v1/keys/push", "/v1/op/lookup", "/v1/op/import"]
     assert all(c[2] == TOKEN for c in agent.calls)
 
 

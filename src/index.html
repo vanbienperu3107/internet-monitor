@@ -963,6 +963,39 @@
 
       <!-- Hosts & users -->
       <div class="ora-panel" id="ssh-panel-hosts">
+        <div class="card mt-4" id="ssh-op-card">
+          <div class="card-header">
+            <span class="card-title">Get login from 1Password</span>
+            <span class="muted small" id="ssh-op-state"></span>
+          </div>
+          <form class="ora-form" id="ssh-op-form" autocomplete="off">
+            <label>Server IP
+              <input class="input-sm" type="text" name="ip" required maxlength="15" placeholder="10.121.5.7" />
+              <span class="muted small">Items whose title, URL or notes contain this exact IP are listed.</span>
+            </label>
+            <div class="ora-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="ssh-op-get">Get info</button>
+              <span class="muted small">Optional — Add host / Add user below still work as before.</span>
+            </div>
+          </form>
+          <div id="ssh-op-result" hidden>
+            <p class="small" id="ssh-op-host"></p>
+            <label class="ssh-op-alias" id="ssh-op-alias-wrap">New host alias
+              <input class="input-sm" type="text" id="ssh-op-alias" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{0,31}" />
+            </label>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th scope="col"></th><th scope="col">Username</th><th scope="col">1Password item</th><th scope="col">Vault</th><th scope="col">Section</th><th scope="col">Updated</th></tr></thead>
+                <tbody id="ssh-op-tbody"></tbody>
+              </table>
+            </div>
+            <div class="ora-form-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="ssh-op-import" disabled>Import selected &amp; test</button>
+              <span class="muted small">Creates the host if needed, stores the password encrypted, then tests the login.</span>
+            </div>
+          </div>
+        </div>
+
         <div class="card mt-4">
           <div class="card-header">
             <span class="card-title">Hosts</span>
