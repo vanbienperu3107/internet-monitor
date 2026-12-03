@@ -357,7 +357,9 @@ const AiSshView = (() => {
     const pw = el('ssh-jump-password').value;
     try {
       const r = await post('jump/test', pw ? { password: pw } : {}, 40000);
-      (r.ok ? Toast.success : Toast.error)('Jump login', `${pw ? 'New' : 'Current'} password: ${r.message}`);
+      const msg = `${pw ? 'New' : 'Current'} password: ${r.message}`;
+      if (r.ok) Toast.success('Jump login', msg);  // not (cond ? Toast.success : Toast.error)(): that drops `this`
+      else Toast.error('Jump login', msg);
     } catch (err) {
       Toast.error('Jump test failed', err.message);
     }
