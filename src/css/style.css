@@ -1502,3 +1502,27 @@ code {
 .sec-action { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sec-alerts { padding: 12px 20px 16px; }
 #sec-limits { padding: 0 4px; }
+
+/* ── Oracle MCP section ─────────────────────────────────────── */
+.ora-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; padding: 4px 0; }
+.ora-form label, .ora-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.ora-form label[hidden] { display: none; }
+.ora-wide, .ora-form-actions { grid-column: 1 / -1; }
+.ora-form-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ora-pw { display: inline-flex; align-items: center; gap: 6px; }
+.ora-form .ora-pw .input-sm { flex: 1; }
+.ora-field label { display: block; }
+.eye-btn { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text-secondary);
+  cursor: pointer; padding: 3px 5px; line-height: 0; transition: all var(--trans); }
+.eye-btn:hover, .eye-btn.on { color: var(--accent); border-color: var(--accent); }
+.eye-btn svg { width: 15px; height: 15px; }
+.ora-textarea { width: 100%; min-height: 140px; box-sizing: border-box; background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text-primary); font: 12px var(--font-mono); padding: 8px; resize: vertical; }
+.ora-textarea:focus { outline: none; border-color: var(--border-focus); }
+.ora-textarea-sm { min-height: 64px; }
+.ora-pre { background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px 12px; font: 12px var(--font-mono);
+  white-space: pre; overflow: auto; max-height: 360px; margin: 8px 0 0; color: var(--text-primary); }
+.ora-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+button.link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+#section-oraclemcp .card > p, #section-oraclemcp .card > form, #section-oraclemcp .card > pre { margin: 0 20px 14px; }
+#section-oraclemcp .card > .ora-textarea { display: block; width: calc(100% - 40px); margin: 0 20px 10px; }

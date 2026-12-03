@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   TrafficView.init();
   SecurityView.init();
   WifiManagerView.init();
+  OracleMcpView.init(); // not awaited: a slow agent must not delay the dashboard
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
   if (DataSource.mode() === 'live') { // fill the channel map from the OS scan list without a click
@@ -146,6 +147,7 @@ function navigateTo(section) {
   if (section === 'speedtest') ChartManager.initSpeedHistoryChart(SpeedTest.getResults());
   if (section === 'apps') TrafficView.show();
   if (section === 'security') SecurityView.show();
+  if (section === 'oraclemcp') OracleMcpView.show();
 }
 
 /* ═══════════════════════════════════════════════════════════════

@@ -56,6 +56,10 @@
         <span class="nav-label">Alerts</span>
         <span class="badge" id="alert-badge">0</span>
       </a>
+      <a href="#oraclemcp" class="nav-item" id="nav-oraclemcp" data-section="oraclemcp" title="Oracle MCP" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+        <span class="nav-label">Oracle MCP</span>
+      </a>
     </nav>
     <div class="sidebar-footer">
       <a href="https://github.com/qmmughal/internet-monitor" target="_blank" rel="noopener noreferrer" class="github-link" title="View on GitHub">
@@ -655,6 +659,160 @@
         </div>
       </div>
     </section>
+
+    <!-- ── ORACLE MCP SECTION ─────────────────────────────────── -->
+    <section class="section hidden" id="section-oraclemcp">
+      <div class="section-header">
+        <h1>Oracle MCP</h1>
+        <p>Connections, TNS aliases and read-only SQL for the Oracle MCP on CT104 (oracle-db-mcp)</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Service</span>
+          <div class="card-actions">
+            <span class="quality-pill quality-fair" id="ora-pending" hidden>Changes not applied — reload</span>
+            <button type="button" class="btn btn-outline btn-sm" id="ora-refresh">Refresh</button>
+            <button type="button" class="btn btn-primary btn-sm" id="ora-reload">Reload MCP</button>
+          </div>
+        </div>
+        <p class="small" id="ora-status" role="status">Loading…</p>
+        <p class="small warn-text" id="ora-warnings" hidden></p>
+      </div>
+
+      <div class="sec-tabs mt-4" role="tablist" aria-label="Oracle MCP views">
+        <button type="button" role="tab" class="sec-tab active" data-ora-tab="conns" aria-selected="true">Connections</button>
+        <button type="button" role="tab" class="sec-tab" data-ora-tab="tns" aria-selected="false">TNS aliases</button>
+        <button type="button" role="tab" class="sec-tab" data-ora-tab="sql" aria-selected="false">SQL (read-only)</button>
+      </div>
+
+      <!-- Connections -->
+      <div class="ora-panel" id="ora-panel-conns">
+        <div class="card mt-4">
+          <div class="card-header">
+            <span class="card-title">Connections</span>
+            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ora-conn-add">Add connection</button></div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th scope="col">Name</th><th scope="col">TNS alias</th><th scope="col">User</th><th scope="col">Password</th><th scope="col">Mode</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="ora-conn-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card mt-4" id="ora-conn-detail" hidden>
+          <div class="card-header">
+            <span class="card-title" id="ora-conn-detail-title">Connection</span>
+            <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="ora-conn-detail-close">Close</button></div>
+          </div>
+          <div class="info-list" id="ora-conn-detail-body"></div>
+          <pre class="ora-pre" id="ora-conn-test-out" hidden></pre>
+        </div>
+        <div class="card mt-4" id="ora-conn-form-card" hidden>
+          <div class="card-header"><span class="card-title" id="ora-conn-form-title">Add connection</span></div>
+          <form class="ora-form" id="ora-conn-form" autocomplete="off">
+            <label>Name (AI <span class="mono">connection</span>)
+              <input class="input-sm" type="text" name="name" required maxlength="40" pattern="[a-z][a-z0-9_]{0,39}" placeholder="precusd_report" />
+            </label>
+            <label>TNS alias
+              <select class="select-sm" name="alias" id="ora-conn-alias" required></select>
+            </label>
+            <label>Oracle user
+              <input class="input-sm" type="text" name="username" required maxlength="128" placeholder="report_user" />
+            </label>
+            <div class="ora-field">
+              <label for="ora-conn-password">Password</label>
+              <span class="ora-pw">
+                <input class="input-sm" type="password" name="password" maxlength="256" autocomplete="new-password" id="ora-conn-password" />
+                <button type="button" class="eye-btn" data-eye-input="ora-conn-password" aria-label="Show password" title="Show password"></button>
+              </span>
+              <span class="muted small" id="ora-pw-hint"></span>
+            </div>
+            <div class="ora-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ora-conn-cancel">Cancel</button>
+              <span class="muted small">Mode is always read-only. Saving does not restart the MCP — use Reload MCP.</span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- TNS aliases -->
+      <div class="ora-panel" id="ora-panel-tns" hidden>
+        <div class="card mt-4">
+          <div class="card-header">
+            <span class="card-title">TNS aliases</span>
+            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ora-tns-add">Add alias</button></div>
+          </div>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead><tr><th scope="col">Alias</th><th scope="col">Service</th><th scope="col">Addresses (failover groups)</th><th scope="col">Used by</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="ora-tns-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card mt-4" id="ora-tns-detail" hidden>
+          <div class="card-header">
+            <span class="card-title" id="ora-tns-detail-title">Alias</span>
+            <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="ora-tns-detail-close">Close</button></div>
+          </div>
+          <pre class="ora-pre" id="ora-tns-detail-body"></pre>
+        </div>
+        <div class="card mt-4" id="ora-tns-form-card" hidden>
+          <div class="card-header">
+            <span class="card-title" id="ora-tns-form-title">Add TNS alias</span>
+            <div class="card-actions">
+              <button type="button" class="sec-tab active" data-tns-mode="builder">Builder</button>
+              <button type="button" class="sec-tab" data-tns-mode="raw">Raw descriptor</button>
+            </div>
+          </div>
+          <form class="ora-form" id="ora-tns-form" autocomplete="off">
+            <label>Alias
+              <input class="input-sm" type="text" name="alias" required maxlength="64" pattern="[A-Za-z][A-Za-z0-9_.]{0,63}" placeholder="VASD" />
+            </label>
+            <label class="ora-builder">Service name
+              <input class="input-sm" type="text" name="service" maxlength="64" placeholder="vasd" />
+            </label>
+            <label class="ora-builder ora-wide">Primary addresses (one <span class="mono">host:port</span> per line, load-balanced)
+              <textarea class="ora-textarea ora-textarea-sm" name="primary" placeholder="10.121.5.18:9225&#10;10.121.5.18:9224"></textarea>
+            </label>
+            <label class="ora-builder ora-wide">Failover addresses (optional, used when all primary ones fail)
+              <textarea class="ora-textarea ora-textarea-sm" name="failover" placeholder="10.121.5.18:9226&#10;10.121.5.18:9227"></textarea>
+            </label>
+            <label class="ora-raw ora-wide" hidden>Descriptor (one balanced <span class="mono">( … )</span> group, as after <span class="mono">ALIAS =</span>)
+              <textarea class="ora-textarea" name="descriptor" spellcheck="false"></textarea>
+            </label>
+            <div class="ora-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+              <button type="button" class="btn btn-outline btn-sm" id="ora-tns-cancel">Cancel</button>
+              <span class="muted small">Renaming an alias also updates the connections that use it.</span>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- SQL -->
+      <div class="ora-panel" id="ora-panel-sql" hidden>
+        <div class="card mt-4">
+          <div class="card-header">
+            <span class="card-title">Run SQL (SELECT only, through the MCP)</span>
+            <div class="card-actions">
+              <select class="select-sm" id="ora-sql-conn" aria-label="Connection"></select>
+              <input class="input-sm" type="number" id="ora-sql-max" min="1" max="1000" value="100" aria-label="Maximum rows" />
+              <button type="button" class="btn btn-primary btn-sm" id="ora-sql-run">Run</button>
+            </div>
+          </div>
+          <label class="visually-hidden" for="ora-sql-text">SQL query</label>
+          <textarea class="ora-textarea" id="ora-sql-text" spellcheck="false" placeholder="SELECT sys_context('USERENV','DB_NAME') AS db_name FROM dual"></textarea>
+          <p class="muted small" id="ora-sql-msg" role="status">Only statements starting with SELECT are accepted. Ctrl+Enter runs.</p>
+          <div class="table-wrapper">
+            <table class="data-table">
+              <thead id="ora-sql-thead"></thead>
+              <tbody id="ora-sql-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast notifications -->
@@ -673,6 +831,7 @@
   <script src="js/traffic.js"></script>
   <script src="js/security.js"></script>
   <script src="js/wifimgr.js"></script>
+  <script src="js/oraclemcp.js"></script>
   <script src="js/app.js?live-scan=2"></script>
 </body>
 </html>
