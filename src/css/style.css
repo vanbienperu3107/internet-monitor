@@ -1528,4 +1528,5 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 #section-oraclemcp .card > p, #section-oraclemcp .card > form, #section-oraclemcp .card > pre,
 #section-mysqlmcp .card > p, #section-mysqlmcp .card > form, #section-mysqlmcp .card > pre { margin: 0 20px 14px; }
 #section-aissh .card > p, #section-aissh .card > form, #section-aissh .card > pre, #section-aissh .card > .info-list { margin: 0 20px 14px; }
+#section-aissh .btn[hidden] { display: none; } /* .btn's display:inline-flex would otherwise override [hidden] */
 #section-oraclemcp .card > .ora-textarea, #section-mysqlmcp .card > .ora-textarea { display: block; width: calc(100% - 40px); margin: 0 20px 10px; }
