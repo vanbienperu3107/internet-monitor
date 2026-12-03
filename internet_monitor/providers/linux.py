@@ -144,8 +144,7 @@ class LinuxProvider(WifiProvider):
                     iface.signal_dbm = Measurement(
                         active.signal_dbm, "dBm", f"{SOURCE}:SIGNAL%", ESTIMATED, confidence="low"
                     )
-            if connected:
-                self._enrich_with_iw(iface)
+            self._enrich_with_iw(iface)
             result.append(iface)
         return ProviderResult(mode=LIVE, source=SOURCE, data=result)
 
@@ -155,6 +154,11 @@ class LinuxProvider(WifiProvider):
         cmd = self._run(["iw", "dev", iface.name, "link"], timeout=3)
         if not cmd.ok:
             return
+        match = re.search(r"(?m)^\s*SSID:\s*(.+)$", cmd.stdout)
+        if match:
+            iface.ssid = match.group(1).strip()
+            iface.connected = True
+            iface.state = "connected"
         link = parse_iw_link(cmd.stdout)
         if link.get("signal_dbm") is not None:
             iface.signal_dbm = Measurement(int(link["signal_dbm"]), "dBm", "iw:signal", LIVE, confidence="high")
