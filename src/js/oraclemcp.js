@@ -115,8 +115,8 @@ const OracleMcpView = (() => {
   function hidePassword(name) {
     clearTimeout(_hideTimers[name]);
     delete _hideTimers[name];
-    document.querySelectorAll(`[data-pw-for="${CSS.escape(name)}"]`).forEach(s => { s.textContent = MASK; });
-    document.querySelectorAll(`button[data-act="reveal"][data-name="${CSS.escape(name)}"]`).forEach(b => {
+    document.querySelectorAll(`#section-oraclemcp [data-pw-for="${CSS.escape(name)}"]`).forEach(s => { s.textContent = MASK; });
+    document.querySelectorAll(`#section-oraclemcp button[data-act="reveal"][data-name="${CSS.escape(name)}"]`).forEach(b => {
       b.innerHTML = EYE; b.classList.remove('on'); b.title = 'Show password';
     });
   }
@@ -125,8 +125,8 @@ const OracleMcpView = (() => {
     if (_hideTimers[name]) return hidePassword(name);
     try {
       const r = await post('connections/reveal', { name });
-      document.querySelectorAll(`[data-pw-for="${CSS.escape(name)}"]`).forEach(s => { s.textContent = r.password; });
-      document.querySelectorAll(`button[data-act="reveal"][data-name="${CSS.escape(name)}"]`).forEach(b => {
+      document.querySelectorAll(`#section-oraclemcp [data-pw-for="${CSS.escape(name)}"]`).forEach(s => { s.textContent = r.password; });
+      document.querySelectorAll(`#section-oraclemcp button[data-act="reveal"][data-name="${CSS.escape(name)}"]`).forEach(b => {
         b.innerHTML = EYE_OFF; b.classList.add('on'); b.title = 'Hide password';
       });
       _hideTimers[name] = setTimeout(() => hidePassword(name), REVEAL_MS);

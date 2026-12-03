@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
-from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, oraclemcp, standards, survey, uplink, wifimgr
+from . import __version__, ai, apps, audit, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -112,7 +112,7 @@ class App:
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
-                 pinger=None, uplink=None, oracle_admin=None) -> None:
+                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -148,6 +148,7 @@ class App:
         self.locks["uplink"] = threading.Lock()
         self.wifi_manager = wifi_manager or wifimgr.WpaManager()
         self.oracle_admin = oracle_admin if oracle_admin is not None else oraclemcp.OracleMcpAdmin.from_env()
+        self.mysql_admin = mysql_admin if mysql_admin is not None else mysqlmcp.MysqlMcpAdmin.from_env()
 
     # ── helpers ─────────────────────────────────────────────────
     def _wifi(self) -> ProviderResult:
@@ -240,9 +241,18 @@ class App:
             return 503, {"error": "Oracle MCP admin is not configured (INTERNET_MONITOR_ORACLE_MCP_URL)"}
         return self.oracle_admin.forward(method, path, body)
 
+    def _mysql(self, method: str, path: str, body: Optional[dict]):
+        if self.demo:
+            return 400, {"error": "MySQL MCP admin is disabled in demo mode"}
+        if self.mysql_admin is None:
+            return 503, {"error": "MySQL MCP admin is not configured (INTERNET_MONITOR_MYSQL_MCP_URL)"}
+        return self.mysql_admin.forward(method, path, body)
+
     def _get(self, path: str, q: dict):
         if path.startswith(oraclemcp.PREFIX):
             return self._oracle("GET", path, None)
+        if path.startswith(mysqlmcp.PREFIX):
+            return self._mysql("GET", path, None)
         if path == "/api/v1/status":
             return 200, {
                 "timestamp": utc_now(), "version": __version__, "platform": platform.system(),
@@ -411,6 +421,8 @@ class App:
     def _post(self, path: str, b: dict):
         if path.startswith(oraclemcp.PREFIX):
             return self._oracle("POST", path, b)
+        if path.startswith(mysqlmcp.PREFIX):
+            return self._mysql("POST", path, b)
         if path == "/api/v1/wifi/scan":
             if self.demo:
                 return 400, {"error": "Wi-Fi scan is disabled in demo mode"}
