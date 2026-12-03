@@ -9,12 +9,14 @@
    ═══════════════════════════════════════════════════════════════ */
 const POLL_MS = 3000;
 const STALE_MS = 15000;
+const LATENCY_POLL_MS = 1000;
 
 const State = {
   currentSection: 'dashboard',
   theme: (() => { try { return localStorage.getItem('wm_theme') || 'dark'; } catch (_) { return 'dark'; } })(),
   layout: (() => { try { return localStorage.getItem('wm_layout') || 'normal'; } catch (_) { return 'normal'; } })(),
   monitorInterval: null,
+  latencyInterval: null,
   polling: false,
   snap: null,
   lastGoodTs: null,
@@ -212,6 +214,43 @@ function initControls() {
 function startMonitoring() {
   tickMonitor();
   State.monitorInterval = setInterval(tickMonitor, POLL_MS);
+  startLatencyPolling();
+}
+
+/* Latency KPI: server-side ICMP ping to 1.1.1.1 (fallback 8.8.8.8), one reading per second. */
+function startLatencyPolling() {
+  if (DataSource.mode() !== 'live') return;
+  let busy = false;
+  const tick = async () => {
+    if (busy) return; // never stack requests when the API is slow
+    busy = true;
+    try {
+      renderLatency(await DataSource.fetchJSON('api/v1/latency', { timeout: 3000 }));
+    } catch (err) {
+      renderLatency({ mode: 'unavailable', error: err.message });
+    } finally {
+      busy = false;
+    }
+  };
+  tick();
+  State.latencyInterval = setInterval(tick, LATENCY_POLL_MS);
+}
+
+function renderLatency(l) {
+  const last = l.mode === 'live' ? l.last : null;
+  if (!last) {
+    setText('kpi-latency-value', '—');
+    setText('kpi-latency-sub', l.error || 'Waiting for first ping…');
+    return;
+  }
+  const loss = l.loss_pct != null ? ` · loss ${l.loss_pct}%` : '';
+  if (last.rtt_ms == null) {
+    setText('kpi-latency-value', 'Timeout');
+    setText('kpi-latency-sub', `No reply from ${(l.targets || []).join(' / ')}${loss}`);
+    return;
+  }
+  setText('kpi-latency-value', `${last.rtt_ms} ms`);
+  setText('kpi-latency-sub', `${last.target} · jitter ${l.jitter_ms ?? '—'} ms${loss}`);
 }
 
 async function tickMonitor() {
@@ -294,8 +333,8 @@ function renderSnapshot(snap) {
     setText('kpi-network-band', snap.hint || snap.error || '—');
   }
 
-  // Latency KPI (from the last browser latency test)
-  const last = SpeedTest.getResults().at(-1);
+  // Latency KPI: live mode uses the server ping (startLatencyPolling); demo modes use the last speed test
+  const last = DataSource.mode() === 'live' ? null : SpeedTest.getResults().at(-1);
   if (last && last.ping != null) {
     setText('kpi-latency-value', `${last.ping} ms`);
     setText('kpi-latency-sub', `Jitter ${last.jitter} ms · browser HTTP`);

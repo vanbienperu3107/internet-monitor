@@ -111,7 +111,8 @@ class App:
     def __init__(self, demo: bool = False, provider=None, route_fn=None, diagnostics_fn=None,
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
-                 connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None) -> None:
+                 connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
+                 pinger=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -124,6 +125,7 @@ class App:
         self.history = history or History(max_samples=self.cfg["collector"]["retention_samples"],
                                           thresholds=self.cfg["thresholds"])
         self.collector = collector
+        self.pinger = pinger
         self.cache = TTLCache()
         self.locks = {k: threading.Lock() for k in ("diagnostics", "speedtest", "devices", "survey", "ai", "security")}
         self.audit_fn = audit_fn or audit.run_audit
@@ -239,6 +241,12 @@ class App:
                 "collector": self.collector.status() if self.collector else {"running": False},
                 "features": {"ai": self.ai_status()["enabled"]},
             }
+        if path == "/api/v1/latency":
+            if self.demo:
+                return 200, {"mode": "unavailable", "error": "live ping does not run in demo mode"}
+            if self.pinger is None:
+                return 200, {"mode": "unavailable", "error": "pinger not running"}
+            return 200, self.pinger.status()
         if path == "/api/v1/wifi/interfaces":
             return 200, self._wifi().to_dict()
         if path == "/api/v1/wifi/signal":
@@ -673,6 +681,7 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
 def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_remote: bool = False,
           collect: bool = True, interval_s: Optional[float] = None, mqtt: bool = False) -> int:
     from .collector import Collector
+    from .pinger import Pinger
 
     if not is_loopback(host) and not allow_remote:
         print(f"Refusing to bind to {host}: the API is unauthenticated. Use --allow-remote only on a trusted network.")
@@ -698,6 +707,11 @@ def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_r
                 print(f"MQTT disabled: {exc}")
                 publisher = None
         collector.start()
+    pinger = None
+    if not demo:  # 1 s ICMP to 1.1.1.1 / 8.8.8.8 for the Latency card
+        pinger = Pinger()
+        app.pinger = pinger
+        pinger.start()
     httpd = ThreadingHTTPServer((host, port), make_handler(app, allow_remote))
     httpd.daemon_threads = True
     shown = f"[{host}]" if ":" in host else host
@@ -716,6 +730,8 @@ def serve(host: str = "127.0.0.1", port: int = 8765, demo: bool = False, allow_r
     finally:
         if collector:
             collector.stop()
+        if pinger:
+            pinger.stop()
         if publisher:
             publisher.stop()
         httpd.server_close()
