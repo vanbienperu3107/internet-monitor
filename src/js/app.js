@@ -328,7 +328,7 @@ async function runNetworkScan() {
   tbody.innerHTML = '<tr><td colspan="8" class="empty-state scanning">Reading the access point list…</td></tr>';
 
   try {
-    const { networks, simulated, hint } = await NetworkScanner.scan();
+    const { networks, simulated, hint } = await NetworkScanner.scan(true);
     tbody.innerHTML = networks.length
       ? networks.map(n => NetworkScanner.renderNetworkRow(n)).join('')
       : '<tr><td colspan="8" class="empty-state">No access points reported by the operating system</td></tr>';

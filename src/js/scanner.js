@@ -142,13 +142,13 @@ const NetworkScanner = (() => {
   }
 
   /** Scan nearby access points. Rejects with a user-facing message when unavailable. */
-  async function scan() {
+  async function scan(force = false) {
     if (!DataSource.usesApi()) {
       await new Promise(r => setTimeout(r, Sim.int(600, 1200)));
       _networks = _demoNetworks();
       return { networks: _networks, simulated: true, hint: null };
     }
-    const res = await DataSource.fetchJSON('api/v1/wifi/access-points', { timeout: 30000 });
+    const res = await DataSource.fetchJSON(force ? 'api/v1/wifi/scan' : 'api/v1/wifi/access-points', { method: force ? 'POST' : 'GET', timeout: 45000 });
     if (res.mode === 'unavailable') {
       const err = new Error(res.error || 'Access point scan unavailable');
       err.hint = res.hint;

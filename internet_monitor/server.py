@@ -140,6 +140,7 @@ class App:
         if self.rate_tracker is None and platform.system() == "Windows" and usage_fn is None:
             self.rate_tracker = apps.AppRateTracker()
         self.locks["apps"] = threading.Lock()
+        self.locks["wifi_scan"] = threading.Lock()
 
     # ── helpers ─────────────────────────────────────────────────
     def _wifi(self) -> ProviderResult:
@@ -371,6 +372,29 @@ class App:
             lock.release()
 
     def _post(self, path: str, b: dict):
+        if path == "/api/v1/wifi/scan":
+            if self.demo:
+                return 400, {"error": "Wi-Fi scan is disabled in demo mode"}
+            def run_wifi_scan():
+                import subprocess
+                now = time.monotonic()
+                if now - getattr(self, "_wifi_scan_at", 0) < 15:
+                    return 429, {"error": "Please wait 15 seconds before scanning again"}
+                self._wifi_scan_at = now
+                try:
+                    result = subprocess.run(["iw", "dev", "wlp3s0", "scan"], capture_output=True, text=True, timeout=25)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    return 503, {"error": "Wi-Fi scan failed: " + str(exc)}
+                if result.returncode:
+                    return 503, {"error": "Wi-Fi scan failed: " + (result.stderr.strip() or "unknown error")}
+                aps = self.provider.access_points()
+                if not aps.ok:
+                    return 503, {"error": aps.error or "Wi-Fi scan results unavailable"}
+                with self.cache._lock:
+                    self.cache._data["aps"] = (time.monotonic(), aps)
+                return 200, aps.to_dict()
+            return self._exclusive("wifi_scan", run_wifi_scan)
+
         if path == "/api/v1/diagnostics":
             if self.demo:
                 return 400, {"error": "diagnostics always use real measurements and are disabled in demo mode"}

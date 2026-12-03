@@ -115,7 +115,30 @@ class LinuxProvider(WifiProvider):
         if cmd.returncode != 0:
             msg = (cmd.stderr or cmd.stdout).strip().splitlines()
             return ProviderResult(mode="unavailable", source=SOURCE, error=msg[0] if msg else "nmcli failed")
-        return ProviderResult(mode=LIVE, source=SOURCE, data=parse_ap_list(cmd.stdout))
+        aps = parse_ap_list(cmd.stdout)
+        if aps:
+            return ProviderResult(mode=LIVE, source=SOURCE, data=aps)
+        result = self._run(["wpa_cli", "-i", "wlp3s0", "scan_results"], timeout=5)
+        if not result.ok or "FAIL" in result.stdout:
+            return ProviderResult(mode=LIVE, source=SOURCE, data=aps)
+        link = self._run(["iw", "dev", "wlp3s0", "link"], timeout=3)
+        connected = re.search(r"Connected to ([0-9a-f:]{17})", link.stdout, re.I) if link.ok else None
+        current = connected.group(1).lower() if connected else None
+        for line in result.stdout.splitlines()[1:]:
+            parts = line.split("\t", 4)
+            if len(parts) != 5:
+                continue
+            bssid, freq_s, dbm_s, flags, ssid = parts
+            try:
+                freq, dbm = int(freq_s), int(dbm_s)
+            except ValueError:
+                continue
+            channel, frequency, band = resolve_channel(None, freq, None)
+            aps.append(AccessPoint(ssid=ssid or None, bssid=bssid.lower(), channel=channel,
+                frequency_mhz=frequency, band=band, security=flags,
+                signal_percent=max(0, min(100, 2 * (dbm + 100))), signal_dbm=dbm,
+                signal_mode=LIVE, connected=bssid.lower() == current))
+        return ProviderResult(mode=LIVE, source="wpa_supplicant cache", data=aps)
 
     def interfaces(self) -> ProviderResult:
         cmd = self._run(["nmcli", "-t", "-e", "yes", "-f", ",".join(DEV_FIELDS), "device", "status"], timeout=5)
