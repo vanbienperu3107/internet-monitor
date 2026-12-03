@@ -710,8 +710,10 @@
         <div class="card mt-4" id="ora-conn-form-card" hidden>
           <div class="card-header"><span class="card-title" id="ora-conn-form-title">Add connection</span></div>
           <form class="ora-form" id="ora-conn-form" autocomplete="off">
-            <label>Name (AI <span class="mono">connection</span>)
-              <input class="input-sm" type="text" name="name" required maxlength="40" pattern="[a-z][a-z0-9_]{0,39}" placeholder="precusd_report" />
+            <label>Connection name
+              <input class="input-sm" type="text" name="name" required maxlength="40" pattern="[a-z][a-z0-9_]{0,39}" placeholder="precus_cm_pos"
+                title="Lowercase letters, digits and _ ; start with a letter. Suggested: db_user, e.g. precus_cm_pos" />
+              <span class="muted small">Used by the AI as <span class="mono">connection</span>. Format <span class="mono">db_user</span>, lowercase, e.g. <span class="mono">precus_cm_pos</span></span>
             </label>
             <label>TNS alias
               <select class="select-sm" name="alias" id="ora-conn-alias" required></select>

@@ -416,6 +416,10 @@ const OracleMcpView = (() => {
     el('ora-conn-add').addEventListener('click', () => openConnForm(null));
     el('ora-conn-cancel').addEventListener('click', () => { el('ora-conn-form').reset(); el('ora-conn-form-card').hidden = true; });
     el('ora-conn-form').addEventListener('submit', saveConn);
+    el('ora-conn-form').name.addEventListener('input', e => {  // names are lowercase; fix as the user types
+      const v = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_');
+      if (v !== e.target.value) e.target.value = v;
+    });
     el('ora-conn-detail-close').addEventListener('click', () => { el('ora-conn-detail').hidden = true; });
     document.querySelector('[data-eye-input="ora-conn-password"]').addEventListener('click', () =>
       setInputEye('ora-conn-password', el('ora-conn-password').type === 'password'));
