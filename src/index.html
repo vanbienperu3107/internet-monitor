@@ -285,6 +285,25 @@
           </table>
         </div>
       </div>
+      <div class="card mt-4" id="wifi-mgr-card" hidden>
+        <div class="card-header">
+          <span class="card-title">Wi-Fi Manager</span>
+          <div class="card-actions">
+            <input class="input-sm" type="text" id="wifi-ssid" list="wifi-ssid-list" placeholder="SSID" aria-label="Network name (SSID)" autocomplete="off" />
+            <datalist id="wifi-ssid-list"></datalist>
+            <input class="input-sm" type="password" id="wifi-password" placeholder="Password (empty if saved/open)" aria-label="Wi-Fi password" autocomplete="new-password" />
+            <button type="button" class="btn btn-primary" id="btn-wifi-connect">Connect &amp; save</button>
+          </div>
+        </div>
+        <p class="muted small" id="wifi-mgr-current">Loading…</p>
+        <p class="muted small" id="wifi-mgr-msg" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Saved network</th><th scope="col">Priority</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="wifi-saved-tbody"><tr><td colspan="3" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
       <!-- Radar Chart for nearby networks -->
       <div class="charts-row mt-4">
         <div class="card flex-1">
@@ -646,6 +665,7 @@
   <script src="js/live.js"></script>
   <script src="js/traffic.js"></script>
   <script src="js/security.js"></script>
+  <script src="js/wifimgr.js"></script>
   <script src="js/app.js?live-scan=2"></script>
 </body>
 </html>

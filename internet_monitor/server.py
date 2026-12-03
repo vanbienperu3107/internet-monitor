@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
-from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, standards, survey
+from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, standards, survey, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -111,7 +111,7 @@ class App:
     def __init__(self, demo: bool = False, provider=None, route_fn=None, diagnostics_fn=None,
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
-                 connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None) -> None:
+                 connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -141,6 +141,8 @@ class App:
             self.rate_tracker = apps.AppRateTracker()
         self.locks["apps"] = threading.Lock()
         self.locks["wifi_scan"] = threading.Lock()
+        self.locks["wifi_manage"] = threading.Lock()
+        self.wifi_manager = wifi_manager or wifimgr.WpaManager()
 
     # ── helpers ─────────────────────────────────────────────────
     def _wifi(self) -> ProviderResult:
@@ -246,6 +248,13 @@ class App:
             return 200, body
         if path == "/api/v1/wifi/access-points":
             return 200, self.cache.get("aps", 10.0, self.provider.access_points).to_dict()
+        if path == "/api/v1/wifi/saved":
+            if self.demo:
+                return 400, {"error": "Wi-Fi manager is disabled in demo mode"}
+            try:
+                return 200, self.wifi_manager.saved()
+            except wifimgr.WifiError as exc:
+                return 503, {"error": str(exc)}
         if path == "/api/v1/wifi/standard":
             std = self._standard()
             return (200, std) if std else (200, {"mode": "unavailable", "error": "no connected Wi-Fi interface"})
@@ -394,6 +403,27 @@ class App:
                     self.cache._data["aps"] = (time.monotonic(), aps)
                 return 200, aps.to_dict()
             return self._exclusive("wifi_scan", run_wifi_scan)
+
+        if path in ("/api/v1/wifi/connect", "/api/v1/wifi/forget"):
+            if self.demo:
+                return 400, {"error": "Wi-Fi manager is disabled in demo mode"}
+            ssid, password = b.get("ssid"), b.get("password", "")
+            if not isinstance(ssid, str) or not ssid:
+                raise ValueError("'ssid' must be a non-empty string")
+
+            def run_manage():
+                try:
+                    if path.endswith("/connect"):
+                        result = self.wifi_manager.connect(ssid, password)
+                    else:
+                        result = self.wifi_manager.forget(ssid)
+                except wifimgr.WifiError as exc:
+                    return 502, {"error": str(exc)}
+                with self.cache._lock:  # interface/route/AP data changed
+                    for key in ("wifi", "route", "aps", "signal"):
+                        self.cache._data.pop(key, None)
+                return 200, result
+            return self._exclusive("wifi_manage", run_manage)
 
         if path == "/api/v1/diagnostics":
             if self.demo:
