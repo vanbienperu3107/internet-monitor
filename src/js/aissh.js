@@ -346,20 +346,20 @@ const AiSshView = (() => {
     try {
       _op = await post('op/lookup', { ip }, 70000);
       el('ssh-op-host').innerHTML = _op.alias
-        ? `Host already configured as <strong class="mono">${esc(_op.alias)}</strong> — the chosen login is added to it (or updated).`
+        ? `Host already configured as <strong class="mono">${esc(_op.alias)}</strong> — the chosen logins are added to it (or updated).`
         : `New host: a tunnel to <span class="mono">${esc(_op.ip)}</span> is created with the alias below.`;
       el('ssh-op-alias-wrap').hidden = !!_op.alias;
       el('ssh-op-alias').value = _op.suggested_alias || '';
       el('ssh-op-tbody').innerHTML = _op.logins.length ? _op.logins.map((l, i) => `
         <tr>
-          <td><input type="radio" name="ssh-op-pick" value="${i}" ${l.valid_user ? '' : 'disabled'} aria-label="Choose ${esc(l.username)}" /></td>
+          <td><input type="checkbox" name="ssh-op-pick" value="${i}" ${l.valid_user ? '' : 'disabled'} aria-label="Choose ${esc(l.username)}" /></td>
           <td class="mono">${esc(l.username)}${l.valid_user ? '' : ' <span class="warn-text small">not usable as a login name</span>'}</td>
           <td>${esc(l.item)}</td><td>${esc(l.vault)}</td><td>${esc(l.section || '—')}</td>
           <td class="small">${esc((l.updated_at || '').slice(0, 10))}</td>
         </tr>`).join('') : `<tr><td colspan="6" class="empty-state">No 1Password login mentions ${esc(_op.ip)}</td></tr>`;
       const usable = _op.logins.map((l, i) => l.valid_user ? i : -1).filter(i => i >= 0);
       if (usable.length === 1) document.querySelector(`input[name="ssh-op-pick"][value="${usable[0]}"]`).checked = true;
-      el('ssh-op-import').disabled = usable.length !== 1;
+      opPickChanged();
       el('ssh-op-result').hidden = false;
     } catch (err) {
       Toast.error('1Password lookup failed', err.message);
@@ -368,30 +368,65 @@ const AiSshView = (() => {
     }
   }
 
+  // A username is stored once per host, so two ticked rows with the same username would overwrite each other.
+  function opDuplicateUsers(logins) {
+    const seen = {};
+    logins.forEach(l => { (seen[l.username] = seen[l.username] || []).push(l.item); });
+    return Object.keys(seen).filter(u => seen[u].length > 1).map(u => `${u} (${seen[u].join(', ')})`);
+  }
+
+  function opPicked() {
+    return [...document.querySelectorAll('input[name="ssh-op-pick"]:checked')].map(c => _op.logins[Number(c.value)]);
+  }
+
+  function opPickChanged() {
+    const n = _op ? opPicked().length : 0;
+    const btn = el('ssh-op-import');
+    btn.disabled = n === 0;
+    btn.textContent = n > 1 ? `Import ${n} selected & test` : 'Import selected & test';
+  }
+
   async function opImport() {
-    const pick = document.querySelector('input[name="ssh-op-pick"]:checked');
-    if (!_op || !pick) return;
-    const login = _op.logins[Number(pick.value)];
+    if (!_op) return;
+    const picked = opPicked();
+    if (!picked.length) return;
+    const dup = opDuplicateUsers(picked);
+    if (dup.length) {
+      Toast.error('Same username ticked twice', `Keep one row for: ${dup.join('; ')}`);
+      return;
+    }
     const alias = _op.alias || el('ssh-op-alias').value.trim();
     const what = _op.alias ? `host ${_op.alias}` : `NEW host ${alias} (${_op.ip}, new tunnel)`;
-    if (!confirm(`Import ${login.username} from "${login.item}" into ${what}?\nThe password is stored encrypted, then the login is tested.`)) return;
+    const list = picked.map(l => `  ${l.username}  ← "${l.item}"`).join('\n');
+    if (!confirm(`Import ${picked.length} login(s) into ${what}?\n${list}\nPasswords are stored encrypted, then each login is tested.`)) return;
     const btn = el('ssh-op-import');
     btn.disabled = true;
-    Toast.info('1Password', `Importing ${login.username}@${alias}…`);
-    try {
-      const r = await post('op/import', { ip: _op.ip, ref: login.ref, alias }, 150000);
-      const t = r.test || {};
-      if (t.ok) Toast.success('Imported', `${r.user}@${r.alias} — login OK`);
-      else Toast.warning('Imported, but the login test failed', `${r.user}@${r.alias}`);
-      showOut([...(r.notes || []), `$ ai-ssh ${r.alias} ${r.user} 'id -un; hostname'`, t.output || ''].join('\n'));
+    const out = [], failed = [], testFailed = [];
+    // One at a time: the first import may create the host and its tunnel, the next ones reuse it.
+    for (const [i, login] of picked.entries()) {
+      Toast.info('1Password', `Importing ${login.username}@${alias} (${i + 1}/${picked.length})…`);
+      try {
+        const r = await post('op/import', { ip: _op.ip, ref: login.ref, alias }, 150000);
+        const t = r.test || {};
+        if (!t.ok) testFailed.push(`${r.user}@${r.alias}`);
+        out.push(`## ${r.user}@${r.alias} — ${t.ok ? 'login OK' : 'login test FAILED'}`, ...(r.notes || []), t.output || '', '');
+      } catch (err) {
+        failed.push(`${login.username}: ${err.message}`);
+        out.push(`## ${login.username} — import FAILED: ${err.message}`, '');
+      }
+    }
+    const ok = picked.length - failed.length - testFailed.length;
+    if (failed.length) Toast.error(`Import failed for ${failed.length} of ${picked.length}`, failed.join('; '));
+    if (testFailed.length) Toast.warning('Imported, but the login test failed', testFailed.join(', '));
+    if (ok) Toast.success('Imported', `${ok} of ${picked.length} login(s) OK`);
+    showOut(out.join('\n'));
+    if (!failed.length) {
       el('ssh-op-result').hidden = true;
       el('ssh-op-form').reset();
-      refreshAll();
-    } catch (err) {
-      Toast.error('Import failed', err.message);
-    } finally {
-      btn.disabled = false;
+      _op = null;
     }
+    opPickChanged();
+    refreshAll();
   }
 
   /* ── Jump & tunnels ───────────────────────────────────────── */
@@ -529,7 +564,7 @@ const AiSshView = (() => {
     el('ssh-hostkey-close').addEventListener('click', () => { el('ssh-hostkey-card').hidden = true; });
     el('ssh-op-form').addEventListener('submit', opLookup);
     el('ssh-op-import').addEventListener('click', opImport);
-    el('ssh-op-tbody').addEventListener('change', () => { el('ssh-op-import').disabled = false; });
+    el('ssh-op-tbody').addEventListener('change', opPickChanged);
     el('ssh-user-add').addEventListener('click', () => openUserForm(el('ssh-user-host').value, null));
     el('ssh-user-cancel').addEventListener('click', () => { el('ssh-user-form').reset(); el('ssh-user-form-card').hidden = true; });
     el('ssh-user-form').addEventListener('submit', saveUser);
