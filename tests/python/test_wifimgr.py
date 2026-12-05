@@ -65,13 +65,19 @@ class FakeWpa:
         return "UNKNOWN COMMAND\n"
 
 
-def make(fake):
+def make(fake, host_calls=None):
     def runner(args, timeout=5.0):
         if args[0] == "ping":
             return CommandResult(args, 0 if fake.online else 1)
         return CommandResult(args, 0)
+
+    def host_runner(args, timeout=30.0, unit=None, pidfile=None):
+        if host_calls is not None:
+            host_calls.append((list(args), unit, pidfile))
+        return CommandResult(args, 0)
     clock = iter(range(0, 10_000))
-    return wifimgr.WpaManager(ctrl=fake, runner=runner, sleep=lambda s: None, clock=lambda: next(clock))
+    return wifimgr.WpaManager(ctrl=fake, runner=runner, sleep=lambda s: None, clock=lambda: next(clock),
+                              host_runner=host_runner)
 
 
 def test_psk_matches_wpa_passphrase_reference_vector():
@@ -164,3 +170,21 @@ def test_ctrl_socket_roundtrip(tmp_path):
         srv.close()
     with pytest.raises(wifimgr.WifiError, match="control socket"):
         wifimgr.WpaCtrl(ctrl_dir=str(tmp_path / "missing"), timeout=0.5).request("PING")
+
+
+def test_dhcp_runs_outside_sandbox_and_keeps_lease_daemon():
+    # 2026-12-04: dhclient started from the NoNewPrivileges service got a lease but
+    # AppArmor blocked dhclient-script, so the new IP was never set and every switch
+    # to another subnet rolled back. DHCP must go through run_host, and the renewing
+    # daemon must stay alive (pidfile) or the address expires with the lease.
+    calls = []
+    psk = wifimgr.wpa_psk("Cafe", "secret123")
+    make(FakeWpa(good_psk={"Cafe": psk}), host_calls=calls).connect("Cafe", "secret123")
+    assert [c[0][1] for c in calls] == ["-r", "-1"]
+    assert calls[1][1:] == (wifimgr.DHCP_UNIT, wifimgr.DHCP_PID)
+
+
+def test_worst_case_connect_fits_proxy_timeout():
+    # nginx/Pangolin drop the request at 60 s; past that the UI hangs on "Connecting..."
+    total = wifimgr.ASSOC_TIMEOUT + wifimgr.DHCP_RELEASE_TIMEOUT + wifimgr.DHCP_TIMEOUT + wifimgr.VERIFY_TIMEOUT
+    assert total <= 55

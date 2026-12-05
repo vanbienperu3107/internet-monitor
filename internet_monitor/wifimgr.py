@@ -19,16 +19,21 @@ import tempfile
 import time
 from typing import Callable, Dict, List, Optional
 
-from .runner import run
+from .runner import run, run_host
 
 IFACE = "wlp3s0"
 CTRL_DIR = "/run/wpa_supplicant"
 # Same dhclient invocation ifupdown uses for wlp3s0, so the exit hook (wifi-metric) runs.
 DHCP_PID = f"/run/dhclient.{IFACE}.pid"
 DHCP_LEASES = f"/var/lib/dhcp/dhclient.{IFACE}.leases"
+DHCP_UNIT = f"im-dhclient-{IFACE}"  # transient unit that keeps the lease daemon alive
 CHECK_HOSTS = ("149.104.66.174", "9.9.9.9")  # vpn4 (Tailscale DERP) first, then a public resolver
-ASSOC_TIMEOUT = 20.0
-VERIFY_TIMEOUT = 25.0  # keep the whole request under the 60 s proxy timeout
+# Worst case of one connect: ASSOC + DHCP_RELEASE + DHCP_TIMEOUT + VERIFY (+ a few s
+# rollback) must stay under the 60 s proxy timeout, or the browser never sees the answer.
+ASSOC_TIMEOUT = 15.0
+DHCP_RELEASE_TIMEOUT = 8.0
+DHCP_TIMEOUT = 15.0
+VERIFY_TIMEOUT = 15.0
 
 
 class WifiError(Exception):
@@ -97,9 +102,11 @@ def _decode_ssid(text: str) -> str:
 
 class WpaManager:
     def __init__(self, ctrl: Optional[WpaCtrl] = None, runner: Callable = run,
-                 sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> None:
+                 sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
+                 host_runner: Callable = run_host) -> None:
         self.ctrl = ctrl or WpaCtrl()
         self._run = runner
+        self._host = host_runner
         self._sleep = sleep
         self._clock = clock
 
@@ -214,8 +221,10 @@ class WpaManager:
         raise WifiError(f"could not associate with {ssid} within {int(ASSOC_TIMEOUT)} s (wrong password or out of range?)")
 
     def _renew_dhcp(self) -> None:
-        self._run(["dhclient", "-r", "-pf", DHCP_PID, "-lf", DHCP_LEASES, IFACE], timeout=15)
-        res = self._run(["dhclient", "-1", "-pf", DHCP_PID, "-lf", DHCP_LEASES, IFACE], timeout=20)
+        # outside the sandbox, or dhclient-script never sets the address (runner.HOST_COMMANDS)
+        self._host(["dhclient", "-r", "-pf", DHCP_PID, "-lf", DHCP_LEASES, IFACE], timeout=DHCP_RELEASE_TIMEOUT)
+        res = self._host(["dhclient", "-1", "-pf", DHCP_PID, "-lf", DHCP_LEASES, IFACE],
+                         timeout=DHCP_TIMEOUT, unit=DHCP_UNIT, pidfile=DHCP_PID)
         if not res.ok:
             raise WifiError("DHCP failed: " + ((res.stderr or res.error or "").strip().splitlines() or ["no lease"])[-1])
 
