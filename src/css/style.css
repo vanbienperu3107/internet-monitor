@@ -1527,10 +1527,16 @@ code {
 .ora-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 button.link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 #section-oraclemcp .card > p, #section-oraclemcp .card > form, #section-oraclemcp .card > pre,
-#section-mysqlmcp .card > p, #section-mysqlmcp .card > form, #section-mysqlmcp .card > pre { margin: 0 20px 14px; }
+#section-mysqlmcp .card > p, #section-mysqlmcp .card > form, #section-mysqlmcp .card > pre,
+#section-vocswebtool .card > p, #section-vocswebtool .card > form, #section-vocswebtool .card > pre { margin: 0 20px 14px; }
 #section-aissh .card > p, #section-aissh .card > form, #section-aissh .card > pre, #section-aissh .card > .info-list { margin: 0 20px 14px; }
 #section-aissh .btn[hidden] { display: none; } /* .btn's display:inline-flex would otherwise override [hidden] */
 #section-aissh #ssh-op-result { margin: 0 20px 14px; }
 #section-aissh .ssh-op-alias[hidden] { display: none; }
 #section-aissh .ssh-op-alias { display: flex; flex-direction: column; gap: 4px; max-width: 260px; margin-bottom: 10px; }
 #section-oraclemcp .card > .ora-textarea, #section-mysqlmcp .card > .ora-textarea { display: block; width: calc(100% - 40px); margin: 0 20px 10px; }
+
+/* Table paging (SSH Credentials hosts / users) */
+.table-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--border); }
+.table-pager:empty { display: none; }
+.table-pager label { display: inline-flex; align-items: center; gap: 6px; }

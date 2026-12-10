@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
-from . import __version__, ai, aissh, apps, audit, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, wifimgr
+from . import __version__, ai, aissh, apps, audit, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -112,7 +112,7 @@ class App:
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
-                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None) -> None:
+                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -150,6 +150,7 @@ class App:
         self.oracle_admin = oracle_admin if oracle_admin is not None else oraclemcp.OracleMcpAdmin.from_env()
         self.mysql_admin = mysql_admin if mysql_admin is not None else mysqlmcp.MysqlMcpAdmin.from_env()
         self.ssh_admin = ssh_admin if ssh_admin is not None else aissh.AiSshAdmin.from_env()
+        self.vocs_admin = vocs_admin if vocs_admin is not None else vocswebtool.VocsWebtoolAdmin.from_env()
 
     # ── helpers ─────────────────────────────────────────────────
     def _wifi(self) -> ProviderResult:
@@ -249,6 +250,13 @@ class App:
             return 503, {"error": "MySQL MCP admin is not configured (INTERNET_MONITOR_MYSQL_MCP_URL)"}
         return self.mysql_admin.forward(method, path, body)
 
+    def _vocs(self, method: str, path: str, body: Optional[dict]):
+        if self.demo:
+            return 400, {"error": "vOCS WebTool admin is disabled in demo mode"}
+        if self.vocs_admin is None:
+            return 503, {"error": "vOCS WebTool admin is not configured (INTERNET_MONITOR_VOCS_WEBTOOL_URL)"}
+        return self.vocs_admin.forward(method, path, body)
+
     def _ssh(self, method: str, path: str, body: Optional[dict]):
         if self.demo:
             return 400, {"error": "SSH admin is disabled in demo mode"}
@@ -261,6 +269,8 @@ class App:
             return self._oracle("GET", path, None)
         if path.startswith(mysqlmcp.PREFIX):
             return self._mysql("GET", path, None)
+        if path.startswith(vocswebtool.PREFIX):
+            return self._vocs("GET", path, None)
         if path.startswith(aissh.PREFIX):
             return self._ssh("GET", path, None)
         if path == "/api/v1/status":
@@ -433,6 +443,8 @@ class App:
             return self._oracle("POST", path, b)
         if path.startswith(mysqlmcp.PREFIX):
             return self._mysql("POST", path, b)
+        if path.startswith(vocswebtool.PREFIX):
+            return self._vocs("POST", path, b)
         if path.startswith(aissh.PREFIX):
             return self._ssh("POST", path, b)
         if path == "/api/v1/wifi/scan":
