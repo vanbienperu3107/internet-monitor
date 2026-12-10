@@ -1,0 +1,25 @@
+[Unit]
+Description=API key store (tab KEY of Internet Monitor + read by name for other hosts), 172.31.250.34:18672
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# root: reads the shared master key /etc/ai-ssh-admin/master.key (root 600). No value is ever logged.
+ExecStart=/opt/api-key-admin/venv/bin/python /opt/api-key-admin/api_key_admin.py --host 172.31.250.34 --port 18672 --allow 172.31.250.1 --allow-read 172.31.250.36 --allow-read 172.31.250.37
+Restart=on-failure
+RestartSec=5
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/log/api-key-admin
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+MemoryDenyWriteExecute=true
+
+[Install]
+WantedBy=multi-user.target
