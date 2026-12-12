@@ -64,6 +64,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/><path d="M15 17l3 3m0-3l-3 3"/></svg>
         <span class="nav-label">MySQL MCP</span>
       </a>
+      <a href="#vocswebtool" class="nav-item" id="nav-vocswebtool" data-section="vocswebtool" title="vOCS WebTool" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/><circle cx="12" cy="16" r="1.5"/></svg>
+        <span class="nav-label">vOCS WebTool</span>
+      </a>
       <a href="#aissh" class="nav-item" id="nav-aissh" data-section="aissh" title="SSH Credentials" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>
         <span class="nav-label">SSH Credentials</span>
@@ -942,6 +946,55 @@
     </section>
 
     <!-- ── SSH CREDENTIALS SECTION ────────────────────────────── -->
+    <section class="section hidden" id="section-vocswebtool">
+      <div class="section-header">
+        <h1>vOCS WebTool</h1>
+        <p>Logins used by the vocs-webtool MCP on CT104 to clear AER_OBJECT_SIZE_OVERMAX alarms (vOAM + WebTool), encrypted in DB aissh</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Service</span>
+          <div class="card-actions">
+            <button type="button" class="btn btn-outline btn-sm" id="vw-refresh">Refresh</button>
+            <button type="button" class="btn btn-outline btn-sm" id="vw-socks-restart">Restart SOCKS</button>
+          </div>
+        </div>
+        <p class="small" id="vw-status" role="status">Loading…</p>
+        <p class="small warn-text" id="vw-warnings" hidden></p>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Logins</span></div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">System</th><th scope="col">URL</th><th scope="col">User</th><th scope="col">Password</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="vw-cred-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <pre class="ora-pre" id="vw-test-out" hidden></pre>
+      </div>
+      <div class="card mt-4" id="vw-form-card" hidden>
+        <div class="card-header"><span class="card-title" id="vw-form-title">Login</span></div>
+        <form class="ora-form" id="vw-form" autocomplete="off">
+          <label>Username
+            <input class="input-sm" type="text" name="username" required maxlength="64" autocomplete="off" />
+          </label>
+          <div class="ora-field">
+            <label for="vw-password">Password</label>
+            <span class="ora-pw">
+              <input class="input-sm" type="password" name="password" maxlength="256" autocomplete="new-password" id="vw-password" />
+              <button type="button" class="eye-btn" data-eye-input="vw-password" aria-label="Show password" title="Show password"></button>
+            </span>
+            <span class="muted small" id="vw-pw-hint"></span>
+          </div>
+          <div class="ora-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            <button type="button" class="btn btn-outline btn-sm" id="vw-cancel">Cancel</button>
+            <span class="muted small">Encrypted with AES-256-GCM on CT104 before it reaches the database.</span>
+          </div>
+        </form>
+      </div>
+    </section>
+
     <section class="section hidden" id="section-aissh">
       <div class="section-header">
         <h1>SSH Credentials</h1>
@@ -999,7 +1052,7 @@
         <div class="card mt-4">
           <div class="card-header">
             <span class="card-title">Hosts</span>
-            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ssh-host-add">Add host</button></div>
+            <div class="card-actions"><input type="search" class="input-sm mono" id="ssh-host-search" placeholder="Search IP…" aria-label="Search hosts by IP" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-primary btn-sm" id="ssh-host-add">Add host</button></div>
           </div>
           <div class="table-wrapper">
             <table class="data-table">
@@ -1007,6 +1060,7 @@
               <tbody id="ssh-host-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
             </table>
           </div>
+          <div class="table-pager" id="ssh-host-pager"></div>
         </div>
 
         <div class="card mt-4" id="ssh-host-form-card" hidden>
@@ -1047,7 +1101,7 @@
         <div class="card mt-4">
           <div class="card-header">
             <span class="card-title">Users (one password per login)</span>
-            <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="ssh-user-add">Add user</button></div>
+            <div class="card-actions"><input type="search" class="input-sm mono" id="ssh-user-search" placeholder="Search host IP…" aria-label="Search users by host IP" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-primary btn-sm" id="ssh-user-add">Add user</button></div>
           </div>
           <div class="table-wrapper">
             <table class="data-table">
@@ -1055,6 +1109,7 @@
               <tbody id="ssh-user-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
             </table>
           </div>
+          <div class="table-pager" id="ssh-user-pager"></div>
           <pre class="ora-pre" id="ssh-out" hidden></pre>
         </div>
 
@@ -1122,7 +1177,7 @@
 
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-  <script src="js/utils.js"></script>
+  <script src="js/utils.js?ipsearch=1"></script>
   <script src="js/api.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/scanner.js?live-scan=2"></script>
@@ -1135,7 +1190,8 @@
   <script src="js/wifimgr.js"></script>
   <script src="js/oraclemcp.js"></script>
   <script src="js/mysqlmcp.js"></script>
-  <script src="js/aissh.js"></script>
+  <script src="js/vocswebtool.js"></script>
+  <script src="js/aissh.js?ipsearch=2"></script>
   <script src="js/app.js?live-scan=2"></script>
 </body>
 </html>

@@ -28,7 +28,10 @@ const AiSshView = (() => {
   let _scan = null;          // last host key scan
   let _op = null;            // last 1Password lookup {ip, alias, suggested_alias, logins}
   let _loaded = false;
+  const _pager = { host: { page: 1, size: Pager.SIZES[0] }, user: { page: 1, size: Pager.SIZES[0] } };
   const _hideTimers = {};
+  let _hostQuery = '';       // Hosts table: filter by IP
+  let _userQuery = '';       // Users table: filter by the host's IP
 
   /* ── HTTP ─────────────────────────────────────────────────── */
   function post(path, body, timeout = 20000) {
@@ -111,7 +114,8 @@ const AiSshView = (() => {
 
   /* ── Hosts ────────────────────────────────────────────────── */
   function renderHosts() {
-    el('ssh-host-tbody').innerHTML = _hosts.length ? _hosts.map(h => `
+    const view = Pager.slice(filterHostsByIp(_hosts, _hostQuery), _pager.host.page, _pager.host.size);
+    el('ssh-host-tbody').innerHTML = view.total ? view.items.map(h => `
       <tr>
         <td><strong class="mono">${esc(h.alias)}</strong></td>
         <td class="mono">${esc(h.ip)}${h.ssh_port && h.ssh_port !== 22 ? ':' + esc(h.ssh_port) : ''}</td>
@@ -123,7 +127,8 @@ const AiSshView = (() => {
           <button type="button" class="btn btn-sm btn-outline" data-act="edit-host" data-alias="${esc(h.alias)}">Edit</button>
           <button type="button" class="btn btn-sm btn-danger" data-act="delete-host" data-alias="${esc(h.alias)}">Delete</button>
         </td>
-      </tr>`).join('') : '<tr><td colspan="6" class="empty-state">No hosts</td></tr>';
+      </tr>`).join('') : `<tr><td colspan="6" class="empty-state">${_hosts.length ? 'No host IP matches "' + esc(_hostQuery) + '"' : 'No hosts'}</td></tr>`;
+    renderPager('host', view);
     const sel = el('ssh-user-host');
     const keep = sel.value;
     sel.innerHTML = _hosts.map(h => `<option value="${esc(h.alias)}">${esc(h.alias)} (${esc(h.ip)})</option>`).join('');
@@ -228,8 +233,10 @@ const AiSshView = (() => {
   }
 
   function renderUsers() {
-    const rows = [];
-    _hosts.forEach(h => (h.users || []).forEach(u => rows.push(`
+    const pairs = [];
+    filterHostsByIp(_hosts, _userQuery).forEach(h => (h.users || []).forEach(u => pairs.push({ h, u })));
+    const view = Pager.slice(pairs, _pager.user.page, _pager.user.size);
+    const rows = view.items.map(({ h, u }) => `
       <tr>
         <td class="mono">${esc(h.alias)}</td>
         <td><strong class="mono">${esc(u.user)}</strong><br><span class="muted small">${esc(SOURCE[u.source] || u.source || '')}</span></td>
@@ -240,8 +247,38 @@ const AiSshView = (() => {
           <button type="button" class="btn btn-sm btn-outline" data-act="edit-user" data-alias="${esc(h.alias)}" data-user="${esc(u.user)}">Edit</button>
           <button type="button" class="btn btn-sm btn-danger" data-act="delete-user" data-alias="${esc(h.alias)}" data-user="${esc(u.user)}">Delete</button>
         </td>
-      </tr>`)));
-    el('ssh-user-tbody').innerHTML = rows.join('') || '<tr><td colspan="5" class="empty-state">No users</td></tr>';
+      </tr>`);
+    el('ssh-user-tbody').innerHTML = rows.join('') || `<tr><td colspan="5" class="empty-state">${_userQuery.trim() ? 'No user on a host IP matching "' + esc(_userQuery) + '"' : 'No users'}</td></tr>`;
+    renderPager('user', view);
+  }
+
+  /* ── Paging (Hosts / Users) ────────────────────────────────────── */
+  function renderPager(kind, view) {
+    _pager[kind].page = view.page;  // keep the clamped page (e.g. after a delete)
+    const size = _pager[kind].size;
+    el(`ssh-${kind}-pager`).innerHTML = view.total ? `
+      <span class="muted small">${view.from}–${view.to} of ${view.total}</span>
+      <label class="small">Rows per page
+        <select class="select-sm" data-page-size="${kind}">${Pager.SIZES.map(n => `<option value="${n}"${n === size ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      </label>
+      <button type="button" class="btn btn-sm btn-outline" data-act="page" data-kind="${kind}" data-page="${view.page - 1}"${view.page <= 1 ? ' disabled' : ''} aria-label="Previous page">‹ Prev</button>
+      <span class="small">Page ${view.page} / ${view.pages}</span>
+      <button type="button" class="btn btn-sm btn-outline" data-act="page" data-kind="${kind}" data-page="${view.page + 1}"${view.page >= view.pages ? ' disabled' : ''} aria-label="Next page">Next ›</button>` : '';
+  }
+
+  function rerenderPaged(kind) {
+    if (kind === 'user') {
+      Object.keys(_hideTimers).forEach(hidePassword);  // a revealed password never survives a re-render
+      renderUsers();
+    } else renderHosts();
+  }
+
+  function onPageSize(e) {
+    const s = e.target.closest('select[data-page-size]');
+    if (!s) return;
+    const kind = s.dataset.pageSize;
+    _pager[kind] = { page: 1, size: Number(s.value) };
+    rerenderPaged(kind);
   }
 
   function openUserForm(alias, user) {
@@ -528,8 +565,9 @@ const AiSshView = (() => {
   function onClick(e) {
     const b = e.target.closest('button[data-act]');
     if (!b) return;
-    const { act, alias, user, key, unit } = b.dataset;
-    if (act === 'reveal') togglePassword(key);
+    const { act, alias, user, key, unit, kind, page } = b.dataset;
+    if (act === 'page') { _pager[kind].page = Number(page); rerenderPaged(kind); }
+    else if (act === 'reveal') togglePassword(key);
     else if (act === 'hostkey') scanHostKey(alias);
     else if (act === 'edit-host') openHostForm(alias);
     else if (act === 'delete-host') deleteHost(alias);
@@ -558,6 +596,7 @@ const AiSshView = (() => {
     document.querySelectorAll('[data-ssh-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.sshTab)));
     el('ssh-refresh').addEventListener('click', refreshAll);
     el('ssh-host-add').addEventListener('click', () => openHostForm(null));
+    el('ssh-host-search').addEventListener('input', e => { _hostQuery = e.target.value; _pager.host.page = 1; renderHosts(); });
     el('ssh-host-cancel').addEventListener('click', () => { el('ssh-host-form').reset(); el('ssh-host-form-card').hidden = true; });
     el('ssh-host-form').addEventListener('submit', saveHost);
     el('ssh-hostkey-trust').addEventListener('click', trustHostKey);
@@ -565,6 +604,7 @@ const AiSshView = (() => {
     el('ssh-op-form').addEventListener('submit', opLookup);
     el('ssh-op-import').addEventListener('click', opImport);
     el('ssh-op-tbody').addEventListener('change', opPickChanged);
+    el('ssh-user-search').addEventListener('input', e => { _userQuery = e.target.value; _pager.user.page = 1; rerenderPaged('user'); });
     el('ssh-user-add').addEventListener('click', () => openUserForm(el('ssh-user-host').value, null));
     el('ssh-user-cancel').addEventListener('click', () => { el('ssh-user-form').reset(); el('ssh-user-form-card').hidden = true; });
     el('ssh-user-form').addEventListener('submit', saveUser);
@@ -575,6 +615,7 @@ const AiSshView = (() => {
       setInputEye(id, false);
     });
     el('section-aissh').addEventListener('click', onClick);
+    el('section-aissh').addEventListener('change', onPageSize);
     if (State.currentSection === 'aissh' && !_loaded) refreshAll();
   }
 

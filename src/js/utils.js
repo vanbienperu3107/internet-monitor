@@ -232,6 +232,30 @@ const EventBus = {
 };
 
 /* Allow Node-based unit tests to load this file. */
+/**
+ * Client-side paging for a table. The page is clamped into range, so deleting rows or picking a
+ * bigger page size never leaves the view on an empty page.
+ */
+const Pager = {
+  SIZES: [5, 10, 20, 50, 100],  // first entry is the default
+  slice(items, page, size) {
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+    const start = (p - 1) * size;
+    return {
+      items: items.slice(start, start + size), page: p, pages, total,
+      from: total ? start + 1 : 0, to: Math.min(start + size, total),
+    };
+  },
+};
+
+/** Hosts whose IP contains the query (substring, spaces ignored). Empty query = all hosts. */
+function filterHostsByIp(hosts, query) {
+  const q = String(query || '').replace(/\s+/g, '');
+  return q ? hosts.filter(h => String(h.ip || '').includes(q)) : hosts;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SignalUtils, Sim, escapeHTML, arrayToCSV, EventBus };
+  module.exports = { SignalUtils, Sim, escapeHTML, arrayToCSV, EventBus, Pager, filterHostsByIp };
 }

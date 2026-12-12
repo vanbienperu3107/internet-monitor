@@ -70,7 +70,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const { SignalUtils, escapeHTML, arrayToCSV } = require('../src/js/utils.js');
+const { SignalUtils, escapeHTML, arrayToCSV, Pager, filterHostsByIp } = require('../src/js/utils.js');
 const { dbmToPercent, qualityLabel, qualityClass, channelBand } = SignalUtils;
 
 /** Load browser scripts into one sandbox and return the named globals. */
@@ -239,6 +239,39 @@ test('rates are shown in bits per second', () => expect(TrafficView.rate(125000)
 test('small rates in kbps', () => expect(TrafficView.rate(500)).toBe('4.0 kbps'));
 test('missing rate is a dash, not zero', () => expect(TrafficView.rate(null)).toBe('—'));
 test('bytes formatting', () => expect(TrafficView.bytes(1500000)).toBe('1.5 MB'));
+
+/* ── Hosts search by IP (SSH Credentials) ─────────────── */
+console.log('\nfilterHostsByIp');
+const ipHosts = [{ ip: '10.121.5.43' }, { ip: '10.121.5.44' }, { ip: '10.121.5.7' }, { ip: '10.121.20.152' }, { ip: '10.121.54.164' }];
+test('empty query keeps every host (search box cleared = full table)', () => expect(filterHostsByIp(ipHosts, '').length).toBe(5));
+test('a subnet prefix finds all hosts in it, not just one', () => expect(filterHostsByIp(ipHosts, '10.121.5.').length).toBe(3));
+test('a partial last octet matches like the user typed it (54.16 -> 54.164)', () => expect(filterHostsByIp(ipHosts, '54.16')[0].ip).toBe('10.121.54.164'));
+test('pasted IP with stray spaces still matches', () => expect(filterHostsByIp(ipHosts, ' 10.121.20.152 ').length).toBe(1));
+test('no match gives an empty list so the table can say so', () => expect(filterHostsByIp(ipHosts, '192.168').length).toBe(0));
+
+/* ── Pager (SSH Credentials Hosts / Users tables) ─────────────── */
+console.log('\nPager');
+const twelve = Array.from({ length: 12 }, (_, i) => i + 1);
+// The user asked for 5 rows by default, with 10/20/50/100 to choose from.
+test('default page size is 5 and the choices are 5/10/20/50/100', () => expect(Pager.SIZES.join(',')).toBe('5,10,20,50,100'));
+test('first page shows rows 1-5 of 12 over 3 pages', () => {
+  const v = Pager.slice(twelve, 1, 5);
+  expect(v.items.join(',')).toBe('1,2,3,4,5'); expect(v.pages).toBe(3); expect(v.from).toBe(1); expect(v.to).toBe(5);
+});
+test('last page holds only the remainder (11-12)', () => {
+  const v = Pager.slice(twelve, 3, 5);
+  expect(v.items.join(',')).toBe('11,12'); expect(v.from).toBe(11); expect(v.to).toBe(12);
+});
+// After deleting rows the old page number can be past the end: show the last real page, never an empty table.
+test('page past the end clamps to the last page', () => expect(Pager.slice(twelve, 9, 5).page).toBe(3));
+// Switching to a bigger page size from page 3 must still show rows, not an empty page.
+test('bigger page size from a late page clamps to page 1', () => expect(Pager.slice(twelve, 3, 20).items.length).toBe(12));
+test('page 0 or garbage clamps to page 1', () => { expect(Pager.slice(twelve, 0, 5).page).toBe(1); expect(Pager.slice(twelve, NaN, 5).page).toBe(1); });
+// An empty list must not produce "1-0 of 0" or page 0 of 0.
+test('empty list is one empty page with from = to = 0', () => {
+  const v = Pager.slice([], 1, 5);
+  expect(v.items.length).toBe(0); expect(v.pages).toBe(1); expect(v.from).toBe(0); expect(v.to).toBe(0);
+});
 
 /* ═══════════════════════════════════════════════════════════════
    SUMMARY
