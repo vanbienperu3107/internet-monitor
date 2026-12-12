@@ -72,6 +72,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2"/><path d="M16 7l3 3"/><path d="M18.5 4.5l2 2"/></svg>
         <span class="nav-label">SSH Credentials</span>
       </a>
+      <a href="#apikeys" class="nav-item" id="nav-apikeys" data-section="apikeys" title="KEY" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span class="nav-label">KEY</span>
+      </a>
     </nav>
     <div class="sidebar-footer">
       <a href="https://github.com/qmmughal/internet-monitor" target="_blank" rel="noopener noreferrer" class="github-link" title="View on GitHub">
@@ -1170,6 +1174,61 @@
         </div>
       </div>
     </section>
+
+    <!-- ── KEY (API keys) SECTION ─────────────────────────────── -->
+    <section class="section hidden" id="section-apikeys">
+      <div class="section-header">
+        <h1>KEY</h1>
+        <p>API keys shared by every system, stored encrypted in the credential DB (CT103, DB aissh). Systems fetch a key by its name.</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Store</span>
+          <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="key-refresh">Refresh</button></div>
+        </div>
+        <p class="small" id="key-status" role="status">Loading…</p>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header">
+          <span class="card-title">API keys</span>
+          <div class="card-actions"><button type="button" class="btn btn-primary btn-sm" id="key-add">Add key</button></div>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Name</th><th scope="col">Description</th><th scope="col">Value</th><th scope="col">Updated</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="key-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mt-4" id="key-form-card" hidden>
+        <div class="card-header"><span class="card-title" id="key-form-title">Add key</span></div>
+        <form class="ora-form" id="key-form" autocomplete="off">
+          <label>Name
+            <input class="input-sm" type="text" name="name" required maxlength="64" pattern="[A-Z][A-Z0-9_]{0,63}" placeholder="DEEPINFRA_API_KEY"
+              title="Uppercase letters, digits and _ ; start with a letter (same as an environment variable)" />
+          </label>
+          <label>Description
+            <input class="input-sm" type="text" name="description" maxlength="200" placeholder="DeepInfra rerank for Hindsight/OpenViking" />
+          </label>
+          <div class="ora-field ora-wide">
+            <label for="key-value">Value</label>
+            <span class="ora-pw">
+              <input class="input-sm" type="password" name="value" maxlength="4096" autocomplete="new-password" id="key-value" />
+              <button type="button" class="eye-btn" data-eye-input="key-value" aria-label="Show value" title="Show value"></button>
+            </span>
+            <span class="muted small" id="key-value-hint"></span>
+          </div>
+          <div class="ora-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            <button type="button" class="btn btn-outline btn-sm" id="key-cancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Use from a system</span></div>
+        <pre class="ora-pre" id="key-usage"></pre>
+      </div>
+    </section>
   </main>
 
   <!-- Toast notifications -->
@@ -1192,6 +1251,7 @@
   <script src="js/mysqlmcp.js"></script>
   <script src="js/vocswebtool.js"></script>
   <script src="js/aissh.js?ipsearch=2"></script>
+  <script src="js/apikeys.js"></script>
   <script src="js/app.js?live-scan=2"></script>
 </body>
 </html>
