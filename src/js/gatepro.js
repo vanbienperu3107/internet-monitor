@@ -51,6 +51,23 @@ const GateProView = (() => {
           <button type="button" class="btn btn-sm btn-outline" data-act="test" data-user="${escapeHTML(u.username)}">Test saved</button>
         </td>
       </tr>`).join('') : '<tr><td colspan="6" class="empty-state">No enabled GatePro user</td></tr>';
+    renderConnections(users.flatMap(u => u.connections || []));
+  }
+
+  function renderConnections(conns) {
+    // a failed renewal keeps the policy "open" in GatePro's table: only the expiry time tells the truth
+    const isOpen = c => c.expires_at && new Date(c.expires_at) > new Date();
+    const open = conns.filter(isOpen).length;
+    el('gp-conn-summary').innerHTML = open === conns.length ? `${open}/${conns.length} open`
+      : `<span class="warn-text">${open}/${conns.length} open</span>`;
+    el('gp-conn-tbody').innerHTML = conns.length ? conns.map(c => `
+      <tr>
+        <td class="mono">${escapeHTML(c.node_code)}</td>
+        <td class="mono">${escapeHTML(c.node_ip || '—')}</td>
+        <td>${isOpen(c) ? 'Open' : '<span class="warn-text">Expired</span>'}</td>
+        <td class="small">${escapeHTML(time(c.expires_at))}</td>
+        <td class="small">${escapeHTML(c.last_error || '—')}</td>
+      </tr>`).join('') : '<tr><td colspan="5" class="empty-state">No connections</td></tr>';
   }
 
   async function refresh() {

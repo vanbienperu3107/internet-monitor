@@ -1253,6 +1253,16 @@
           </table>
         </div>
       </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Firewall connections</span></div>
+        <p class="small" id="gp-conn-summary" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Node</th><th scope="col">IP</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Last error</th></tr></thead>
+            <tbody id="gp-conn-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
       <div class="card mt-4" id="gp-form-card" hidden>
         <div class="card-header"><span class="card-title" id="gp-form-title">Mail password</span></div>
         <form class="ora-form" id="gp-form" autocomplete="off">
@@ -1293,7 +1303,7 @@
   <script src="js/vocswebtool.js"></script>
   <script src="js/aissh.js?ipsearch=2"></script>
   <script src="js/apikeys.js"></script>
-  <script src="js/gatepro.js"></script>
+  <script src="js/gatepro.js?conn=1"></script>
   <script src="js/app.js?live-scan=3"></script>
 </body>
 </html>
