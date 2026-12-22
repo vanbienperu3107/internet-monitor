@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   VocsWebtoolView.init();
   AiSshView.init();
   ApiKeysView.init();
+  GateProView.init();
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
   if (DataSource.mode() === 'live') { // fill the channel map from the OS scan list without a click
@@ -156,6 +157,7 @@ function navigateTo(section) {
   if (section === 'vocswebtool') VocsWebtoolView.show();
   if (section === 'aissh') AiSshView.show();
   if (section === 'apikeys') ApiKeysView.show();
+  if (section === 'gatepro') GateProView.show();
 }
 
 /* ═══════════════════════════════════════════════════════════════
