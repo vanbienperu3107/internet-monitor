@@ -115,7 +115,7 @@ const GateProView = (() => {
     try {
       await get('status');  // configured on this host?
     } catch (err) {
-      if (/503|not configured/i.test(err.message)) return;  // nav item stays hidden
+      if (/INTERNET_MONITOR_GATEPRO_URL/.test(err.message)) return;  // nav item stays hidden; other errors are shown in the tab
     }
     el('nav-gatepro').hidden = false;
     el('gp-refresh').addEventListener('click', refresh);
