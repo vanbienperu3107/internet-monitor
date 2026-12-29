@@ -1,6 +1,8 @@
 """Gateway model settings. Never proxy key endpoints or caller URLs."""
 import ipaddress
 import json
+import os
+import ssl
 from pathlib import Path
 from urllib import request
 from urllib.error import HTTPError
@@ -59,14 +61,27 @@ class ModelCatalogClient:
     def from_env(cls):
         url = config.env("MODEL_CATALOG_URL")
         token = config.env("MODEL_CATALOG_TOKEN")
+        if config.env("MODEL_CATALOG_USE_CREDENTIAL") == "1":
+            try:
+                token = (Path(os.environ["CREDENTIALS_DIRECTORY"]) / "model-catalog-token").read_text().strip()
+            except (KeyError, OSError):
+                return None
         if not url and not token:
             path = Path("/etc/internet-monitor/model-catalog-snapshot.json")
             return CatalogSnapshot(path) if path.is_file() else None
         if not url or not token:
             return None
         try:
+            ca = config.env("MODEL_CATALOG_CA_FILE")
+            if ca:
+                if urlsplit(url).scheme != "https":
+                    return None
+                context = ssl.create_default_context(cafile=ca)
+                opener = request.build_opener(request.ProxyHandler({}), _NoRedirect(),
+                                              request.HTTPSHandler(context=context))
+                return cls(url, token, opener.open)
             return cls(url, token)
-        except ValueError:
+        except (OSError, ValueError):
             return None
 
     def read(self):

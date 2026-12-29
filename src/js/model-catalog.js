@@ -10,13 +10,34 @@ const ModelCatalogView = (() => {
   let snapshot = null;
   let adding = false;
 
+  const pageSize = 20;
+  let page = 1;
+
+  function counterStatus(item) {
+    if (item.reference) return 'Tham khảo';
+    if (!item.enabled) return 'Đã tắt';
+    if (item.tokenizer_ready) return 'Ước lượng';
+    if (item.window_limit) return 'Chưa có bộ đếm';
+    if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
+      return 'Cần ánh xạ';
+    }
+    return 'Chưa có thông tin';
+  }
+
   function draw() {
     const term = el('search').value.trim().toLowerCase();
     const matches = models.filter(item => [item.name, item.model].some(
       value => value && value.toLowerCase().includes(term)));
-    const rows = matches.map(item => {
+    const pages = Math.max(1, Math.ceil(matches.length / pageSize));
+    page = Math.min(page, pages);
+    const start = (page - 1) * pageSize;
+    el('pager').hidden = pages === 1;
+    el('prev').disabled = page === 1;
+    el('next').disabled = page === pages;
+    el('range').textContent = `${start + 1}–${Math.min(start + pageSize, matches.length)} / ${matches.length}`;
+    const rows = matches.slice(start, start + pageSize).map(item => {
       const row = document.createElement('tr');
-      const state = item.reference ? 'Tham khảo' : !item.enabled ? 'Đã tắt' : item.tokenizer_ready ? 'Ước lượng' : 'Chưa hỗ trợ';
+      const state = counterStatus(item);
       for (const value of [item.name, item.model || '—', format(item.context_tokens),
                            format(item.max_output_tokens), state]) {
         row.insertCell().textContent = value;
@@ -46,6 +67,8 @@ const ModelCatalogView = (() => {
   async function show() {
     const button = el('refresh');
     if (button.disabled) return;
+    page = 1;
+    el('pager').hidden = true;
     models = [];
     snapshot = null;
     editable = false;
@@ -142,7 +165,19 @@ const ModelCatalogView = (() => {
 
   function init() {
     el('refresh').addEventListener('click', show);
-    el('search').addEventListener('input', draw);
+    const pager = document.createElement('nav');
+    pager.id = 'models-pager';
+    pager.hidden = true;
+    pager.setAttribute('aria-label', 'Phân trang model');
+    pager.innerHTML = `<div class="card-actions">
+      <button type="button" class="btn btn-outline btn-sm" id="models-prev">Trước</button>
+      <span id="models-range" aria-live="polite"></span>
+      <button type="button" class="btn btn-outline btn-sm" id="models-next">Sau</button>
+    </div>`;
+    el('body').closest('.table-wrapper').after(pager);
+    el('prev').addEventListener('click', () => { page -= 1; draw(); });
+    el('next').addEventListener('click', () => { page += 1; draw(); });
+    el('search').addEventListener('input', () => { page = 1; draw(); });
     el('add').addEventListener('click', () => edit(null));
     el('name').addEventListener('change', updateFields);
     el('target').addEventListener('change', updateFields);
