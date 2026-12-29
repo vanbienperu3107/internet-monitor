@@ -14,7 +14,7 @@ const ModelCatalogView = (() => {
       value => value && value.toLowerCase().includes(term)));
     const rows = matches.map(item => {
       const row = document.createElement('tr');
-      const state = !item.enabled ? 'Đã tắt' : item.tokenizer_ready ? 'Ước lượng' : 'Chưa hỗ trợ';
+      const state = item.reference ? 'Tham khảo' : !item.enabled ? 'Đã tắt' : item.tokenizer_ready ? 'Ước lượng' : 'Chưa hỗ trợ';
       for (const value of [item.name, item.model || '—', format(item.context_tokens),
                            format(item.max_output_tokens), state]) {
         row.insertCell().textContent = value;
@@ -30,7 +30,10 @@ const ModelCatalogView = (() => {
       return row;
     });
     el('body').replaceChildren(...rows);
-    el('status').textContent = rows.length ? '' : term ? 'Không tìm thấy model phù hợp.' : 'Chưa có model.';
+    const empty = term ? 'Không tìm thấy model phù hợp.' : 'Chưa có model.';
+    el('status').textContent = models.some(item => item.reference)
+      ? 'Chưa kết nối gateway. Bảng chỉ hiển thị giới hạn công bố, chưa xác nhận model trên CLIProxy.'
+      : rows.length ? '' : empty;
     el('add').disabled = !editable;
   }
 
@@ -53,7 +56,19 @@ const ModelCatalogView = (() => {
       editable = data.editable === true;
       draw();
     } catch (error) {
-      el('status').textContent = error.message || 'Không tải được danh sách model.';
+      if (error.status === 503) {
+        // Only published limits are available without a configured gateway.
+        models = [
+          ['gpt-5.6-terra', 1050000, 128000],
+          ['gpt-5-2025-08-07', 400000, 128000],
+          ['gpt-4.1-2025-04-14', 1047576, 32768],
+          ['Qwen/Qwen3-8B', 32768, null],
+        ].map(([name, context_tokens, max_output_tokens]) =>
+          ({name, context_tokens, max_output_tokens, reference: true, enabled: true}));
+        draw();
+      } else {
+        el('status').textContent = error.message || 'Không tải được danh sách model.';
+      }
     } finally {
       button.disabled = false;
     }
