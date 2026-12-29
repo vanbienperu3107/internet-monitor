@@ -39,7 +39,18 @@ const ModelCatalogView = (() => {
     const rows = matches.slice(start, start + pageSize).map(item => {
       const row = document.createElement('tr');
       const state = counterStatus(item);
-      for (const value of [item.name, item.model || '—', format(item.context_tokens) + (item.context_tokens && !item.window_limit ? " (nhập tay)" : ""),
+      const name = row.insertCell();
+      if (editable) {
+        const link = document.createElement('button');
+        link.type = 'button';
+        link.className = 'model-name';
+        link.textContent = item.name;
+        link.addEventListener('click', () => edit(item));
+        name.append(link);
+      } else {
+        name.textContent = item.name;
+      }
+      for (const value of [item.model || '—', format(item.context_tokens) + (item.context_tokens && !item.window_limit ? " (nhập tay)" : ""),
                            format(item.max_output_tokens), state]) {
         row.insertCell().textContent = value;
       }
@@ -111,22 +122,31 @@ const ModelCatalogView = (() => {
     const item = models.find(row => row.name === el('name').value.trim());
     const target = el('target');
     const locked = Boolean(item && !item.model && (item.window_limit || item.configured));
-    const selected = target.value;
+    const selected = item?.model || '';
     const targets = models.filter(row => row.context_tokens && !row.model && row !== item);
-    target.replaceChildren(new Option('Nhập giới hạn cho model này', ''),
+    target.replaceChildren(new Option('Chọn model đích', ''),
       ...targets.map(row => new Option(row.name, row.name)));
-    target.disabled = locked;
-    target.value = locked ? '' : selected;
+    target.value = selected;
     if (target.selectedIndex === -1) target.value = '';
-    const alias = Boolean(target.value);
-    el('window-label').hidden = alias;
-    el('method-label').hidden = alias;
+    el('alias-label').hidden = !item || locked || Boolean(item.model);
+    el('alias').checked = Boolean(item?.model);
+    toggleAlias();
     el('method').value = item?.enabled === false ? 'off' : item?.count_method || 'auto';
-    el('window').disabled = alias;
     el('window').max = item?.window_limit || 2000000;
     el('window').value = item?.model ? '' : item?.context_tokens || '';
     el('window').placeholder = '1 – ' + format(Number(el('window').max));
+  }
 
+  function toggleAlias() {
+    const alias = el('alias').checked;
+    el('target').closest('label').hidden = !alias;
+    el('target').required = alias;
+    el('target').disabled = !alias;
+    if (!alias) el('target').value = '';
+    el('window-label').hidden = alias;
+    el('window').disabled = alias;
+    el('method-label').hidden = alias;
+    el('error').textContent = '';
   }
 
   function edit(item) {
@@ -135,10 +155,10 @@ const ModelCatalogView = (() => {
     el('name').value = item?.name || '';
     el('name').readOnly = Boolean(item);
     el('names').replaceChildren(...models.filter(row => !row.configured).map(row => new Option(row.name)));
-    el('target').replaceChildren(new Option('', item?.model || ''));
     el('error').textContent = '';
     updateFields();
     el('editor').showModal();
+    if (item) (item.model ? el('target') : el('window')).focus();
   }
 
   async function save(event) {
@@ -173,6 +193,10 @@ const ModelCatalogView = (() => {
   }
 
   function init() {
+    const alias = document.createElement('label');
+    alias.id = 'models-alias-label';
+    alias.innerHTML = '<input type="checkbox" id="models-alias"> Dùng cấu hình của model khác';
+    el('target').closest('label').before(alias);
     const method = document.createElement('label');
     method.id = 'models-method-label';
     method.innerHTML = `Cách đếm token
@@ -197,11 +221,8 @@ const ModelCatalogView = (() => {
     el('next').addEventListener('click', () => { page += 1; draw(); });
     el('search').addEventListener('input', () => { page = 1; draw(); });
     el('add').addEventListener('click', () => edit(null));
-    el('name').addEventListener('change', () => {
-      el('target').value = '';
-      updateFields();
-    });
-    el('target').addEventListener('change', updateFields);
+    el('name').addEventListener('change', updateFields);
+    el('alias').addEventListener('change', toggleAlias);
     el('form').addEventListener('submit', save);
     el('cancel').addEventListener('click', () => el('editor').close());
   }
