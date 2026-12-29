@@ -4,7 +4,9 @@ import json
 import unittest
 from unittest.mock import Mock
 
-from internet_monitor.model_catalog import ModelCatalogClient
+from internet_monitor.model_catalog import CatalogSnapshot, ModelCatalogClient
+from pathlib import Path
+import tempfile
 
 
 class ModelCatalogTests(unittest.TestCase):
@@ -48,3 +50,20 @@ class ModelCatalogTests(unittest.TestCase):
         self.assertEqual(req.get_method(), "POST")
         self.assertEqual(req.full_url, "https://gateway.invalid/v1/model-catalog")
         self.assertEqual(json.loads(req.data), body)
+
+    def test_snapshot_is_read_only_and_sanitized(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "snapshot.json"
+            row = {"name": "example", "model": None, "context_tokens": 64000,
+                   "max_output_tokens": None, "enabled": True, "tokenizer_ready": False,
+                   "window_limit": 64000, "configured": False}
+            path.write_text(json.dumps({"models": [dict(row, value="private")],
+                                        "editable": True, "snapshot_at": "2026-12-29T21:55:40+00:00"}))
+            snapshot = CatalogSnapshot(path)
+            code, data = snapshot.read()
+            self.assertEqual(code, 200)
+            self.assertFalse(data["editable"])
+            self.assertEqual(data["models"], [row])
+            self.assertEqual(snapshot.save({})[0], 403)
+            path.write_text("invalid")
+            self.assertEqual(snapshot.read()[0], 503)
