@@ -99,8 +99,11 @@ class ModelCatalogClient:
                       "window_limit", "configured")
             rows = [{name: row[name] for name in fields} for row in models]
             for row, source in zip(rows, models):
-                if source.get("count_method") in ("auto", "utf8"):
+                if source.get("count_method") in ("auto", "utf8", "openai"):
                     row["count_method"] = source["count_method"]
+                if isinstance(source.get("count_options"), list):
+                    row["count_options"] = [method for method in source["count_options"]
+                                            if method in ("openai", "qwen", "utf8", "off")]
             return 200, {"models": rows, "revision": data["revision"], "editable": self.write_enabled and data.get("editable") is True}
         except (OSError, TypeError, ValueError, KeyError):
             return 502, {"error": "Không đọc được danh mục model từ gateway"}
@@ -110,7 +113,7 @@ class ModelCatalogClient:
             return 403, {"error": "Chưa bật quyền sửa cấu hình"}
         if settings.keys() - {"count_method"} != {"name", "model", "context_tokens", "enabled", "revision"}:
             return 400, {"error": "Cấu hình không hợp lệ"}
-        if settings.get("count_method", "auto") not in ("auto", "utf8"):
+        if settings.get("count_method", "auto") not in ("auto", "utf8", "openai"):
             return 400, {"error": "Cấu hình không hợp lệ"}
         req = request.Request(self.url, data=json.dumps(settings).encode(),
                               headers={"Authorization": "Bearer " + self.token,
