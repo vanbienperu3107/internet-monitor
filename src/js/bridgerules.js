@@ -20,11 +20,13 @@ const BridgeRulesView = (() => {
   let _cases = [];
   let _results = null;   // id -> {got, ok, why} of the last test run, null = the draft changed since
   let _caseEditing = null;
+  let _denied = [];
+  let _open = null;      // {command, picks: [fragment]} behind the "add" button
   let _kind = 'blacklist';  // rule list on screen (Deny / Allow)
   let _tab = 'blacklist';   // tab on screen: a rule kind, 'tests' or 'history'
 
   const PAGE = 10;
-  const _page = { rules: 0, versions: 0, cases: 0 };
+  const _page = { rules: 0, versions: 0, cases: 0, denied: 0 };
 
   // At most PAGE rows on screen; the pager appears only when there are more.
   function paged(key, rows) {
@@ -64,9 +66,10 @@ const BridgeRulesView = (() => {
     if (s.last_version) parts.push(`lần áp dụng gần nhất: #${s.last_version.id} lúc ${escapeHTML(when(s.last_version.applied_at))}`);
     let html = parts.join(' · ');
     if (!s.live_reload) html += '<br><span class="warn-text">Bridge đang chạy bản thiếu bản vá Reload. Sửa rule vẫn lưu được nhưng chưa áp dụng được.</span>';
+    if (s.live_reload && !s.exceptions) html += '<br><span class="warn-text">Bridge đang chạy bản chưa hỗ trợ ngoại lệ: rule Allow chưa có tác dụng ở mode permissive.</span>';
     if (s.drift) html += '<br><span class="warn-text">File cấu hình bridge đã bị sửa ngoài tab này. Bấm "Lấy lại từ bridge" để nhận thay đổi đó, hoặc Reload để ghi đè.</span>';
     el('br-status').innerHTML = html;
-    const warn = !s.live_reload || s.drift;
+    const warn = !s.live_reload || !s.exceptions || s.drift;
     el('br-n-bridge').textContent = warn ? '!' : '';
     el('br-n-bridge').className = warn ? 'br-badge' : '';
     el('br-n-bridge').title = warn ? 'Có cảnh báo' : '';
@@ -142,7 +145,7 @@ const BridgeRulesView = (() => {
     el('br-mode').value = _d.mode;
   }
 
-  const TABS = ['blacklist', 'whitelist', 'tests', 'pending', 'history', 'bridge'];
+  const TABS = ['blacklist', 'whitelist', 'open', 'tests', 'pending', 'history', 'bridge'];
 
   function selectTab(tab, focus) {
     _tab = tab;
@@ -161,6 +164,7 @@ const BridgeRulesView = (() => {
     }
     el('br-panel-rules').hidden = !KIND[tab];
     for (const t of TABS.slice(2)) el(`br-panel-${t}`).hidden = t !== tab;
+    if (tab === 'open') loadDenied();
     if (focus) el(`br-tab-${tab}`).focus();
   }
 
@@ -215,6 +219,105 @@ const BridgeRulesView = (() => {
       el('br-test-result').innerHTML = verdict('Đang áp dụng', r.active) + (_d?.diff.changed ? verdict('Sau khi Reload', r.draft) : '');
     } catch (err) {
       el('br-test-result').innerHTML = `<p class="small warn-text">${escapeHTML(err.message)}</p>`;
+    }
+  }
+
+  /* ── Open a command ───────────────────────────────────────── */
+  async function loadDenied() {
+    try {
+      _denied = (await get('open/denied')).commands || [];
+    } catch (_) {
+      _denied = [];
+    }
+    renderDenied();
+  }
+
+  function renderDenied() {
+    el('br-denied').innerHTML = _denied.length ? paged('denied', _denied).map(d => `
+      <tr><td class="small">${escapeHTML(when(d.at))}<br><span class="muted">${escapeHTML(d.host)}</span></td>
+        <td class="mono br-pattern">${escapeHTML(d.command.slice(0, 200))}${d.command.length > 200 ? '…' : ''}</td><td>${escapeHTML(d.why)}</td>
+        <td><button type="button" class="btn btn-sm btn-outline" data-open="${_denied.indexOf(d)}">Mở</button></td></tr>`).join('')
+      : '<tr><td colspan="4" class="empty-state">Chưa có lệnh nào bị chặn</td></tr>';
+    if (!_denied.length) el('br-pager-denied').hidden = true;
+  }
+
+  const unsupported = '<p class="small warn-text">Bridge đang chạy chưa hỗ trợ ngoại lệ nên chưa thêm được. Cần bản build có bản vá allow-exceptions.</p>';
+  const technical = c => `<details class="small"><summary>Cấu hình sẽ thêm</summary><code>${escapeHTML(c.pattern)}</code></details>`;
+  const HINT = { exact: 'An toàn nhất.', flex: '{num} là số, {name} là một từ, {path} là đường dẫn.', word: 'Rộng nhất: mở với mọi tham số.' };
+  const addButton = '<button type="button" class="btn btn-primary btn-sm" id="br-open-add">Thêm vào Chờ áp dụng</button>';
+
+  function showAnalysis(r) {
+    const box = el('br-open-result');
+    _open = null;
+    if (r.allowed) {
+      box.innerHTML = '<p class="br-ok"><strong>Lệnh này đã chạy được, không cần mở gì.</strong></p>';
+      return;
+    }
+    if (!r.hits.length || r.hits.some(h => !h.choices.length)) {
+      box.innerHTML = '<p class="warn-text">Lệnh bị chặn nhưng không tách được đoạn hẹp để mở. Hãy bấm Nhờ AI, hoặc rút ngắn lệnh.</p>';
+      return;
+    }
+    _open = { command: r.command, hits: r.hits };
+    box.innerHTML = `<p><strong class="br-no">Bị chặn vì ${r.hits.length} chỗ.</strong> Chọn mức mở cho từng chỗ:</p>` + r.hits.map((h, i) => `
+      <fieldset class="br-hit"><legend><code>${escapeHTML(h.word)}</code></legend>
+        <p class="small">${escapeHTML(h.why)}.</p>
+        ${h.choices.map((c, j) => `<label class="br-choice"><input type="radio" name="br-hit-${i}" value="${j}" ${j ? '' : 'checked'} />
+          <span><strong>${escapeHTML(c.label)}</strong> <span class="small muted">${HINT[c.kind]}</span><code>${escapeHTML(c.fragment)}</code>${technical(c)}</span></label>`).join('')}
+      </fieldset>`).join('') + (r.supported ? addButton : unsupported);
+  }
+
+  const RISK = { low: ['Rủi ro thấp', 'br-ok'], medium: ['Rủi ro vừa', 'warn-text'], high: ['Rủi ro cao', 'br-no'] };
+
+  function showSuggestion(r) {
+    const need = r.proposals.filter(p => !p.already);
+    _open = { proposals: r.proposals };
+    el('br-open-result').innerHTML = `<p><strong class="${RISK[r.risk][1]}">${RISK[r.risk][0]}.</strong> ${escapeHTML(r.summary)}</p>`
+      + (r.proposals.length ? r.proposals.map((p, i) => `<label class="br-choice"><input type="checkbox" value="${i}" ${p.already ? 'disabled' : 'checked'} />
+          <span><code>${escapeHTML(p.fragment)}</code><span class="small">${escapeHTML(p.why)}</span>${p.already ? '<span class="small br-ok">Đã chạy được, không cần mở.</span>' : technical(p)}</span></label>`).join('')
+        : '<p class="warn-text">Không có đoạn nào cần mở theo mô tả này. Nếu lệnh vẫn bị chặn, hãy dán nguyên lệnh đó vào.</p>')
+      + (need.length ? '<p class="small muted">AI có thể sai. Đọc kỹ từng đoạn trước khi thêm.</p>' + (r.supported ? addButton : unsupported) : '');
+  }
+
+  async function openAsk(path, body, show, button, busy) {
+    const b = el(button), text = b.textContent;
+    for (const x of ['br-open-check', 'br-open-ai']) el(x).disabled = true;
+    b.textContent = busy;
+    try {
+      show(await post(path, body, 90000));
+    } catch (err) {
+      _open = null;
+      el('br-open-result').innerHTML = `<p class="warn-text">${escapeHTML(err.message)}</p>`;
+    } finally {
+      for (const x of ['br-open-check', 'br-open-ai']) el(x).disabled = false;
+      b.textContent = text;
+    }
+  }
+  const analyze = () => openAsk('open/analyze', { command: el('br-open-text').value }, showAnalysis, 'br-open-check', 'Đang tìm…');
+
+  async function openAdd() {
+    const box = el('br-open-result');
+    let body;
+    if (_open.hits) {
+      body = { command: _open.command, fragments: _open.hits.map((h, i) => h.choices[Number(box.querySelector(`[name="br-hit-${i}"]:checked`).value)].fragment) };
+    } else {
+      body = { fragments: [...box.querySelectorAll('input[type="checkbox"]:checked:not(:disabled)')].map(x => _open.proposals[Number(x.value)].fragment) };
+      if (!body.fragments.length) return Toast.error('Chưa chọn', 'Chọn ít nhất một đoạn cần mở');
+    }
+    const b = el('br-open-add');
+    b.disabled = true;
+    b.textContent = 'Đang kiểm tra…';
+    try {
+      const r = await post('open/add', body, 95000);
+      box.innerHTML = '';
+      el('br-open-text').value = '';
+      _open = null;
+      Toast.success(`Đã thêm ${r.added} ngoại lệ`, 'Bấm Reload để áp dụng, mã sẽ gửi qua Telegram');
+      await load();
+      selectTab('pending');
+    } catch (err) {
+      Toast.error('Chưa thêm được', err.message);
+      b.disabled = false;
+      b.textContent = 'Thêm vào Chờ áp dụng';
     }
   }
 
@@ -400,6 +503,18 @@ const BridgeRulesView = (() => {
     el('br-cancel').addEventListener('click', () => { el('br-form-card').hidden = true; });
     el('br-form').addEventListener('submit', save);
     el('br-test-form').addEventListener('submit', tryCommand);
+    el('br-open-form').addEventListener('submit', e => { e.preventDefault(); analyze(); });
+    el('br-open-ai').addEventListener('click', () => {
+      if (el('br-open-form').reportValidity()) openAsk('open/suggest', { text: el('br-open-text').value }, showSuggestion, 'br-open-ai', 'AI đang xem…');
+    });
+    el('br-open-result').addEventListener('click', e => { if (e.target.id === 'br-open-add') openAdd(); });
+    el('br-denied').addEventListener('click', e => {
+      const b = e.target.closest('button[data-open]');
+      if (!b) return;
+      el('br-open-text').value = _denied[Number(b.dataset.open)].command;
+      el('br-main').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      analyze();
+    });
     el('br-check').addEventListener('click', runCheck);
     el('br-case-add').addEventListener('click', () => openCase({ command: el('br-command').value, expect: 'deny', note: '' }));
     el('br-case-cancel').addEventListener('click', () => { el('br-case-form').hidden = true; });
@@ -411,7 +526,7 @@ const BridgeRulesView = (() => {
       if (b.dataset.case === 'edit') openCase(c);
       else if (confirm(`Xóa lệnh test này?\n${c.command}`)) act(() => post('cases/delete', { id: c.id }), 'Đã xóa lệnh test');
     });
-    for (const [key, draw] of [['rules', renderRules], ['versions', renderVersions], ['cases', renderCases]]) {
+    for (const [key, draw] of [['rules', renderRules], ['versions', renderVersions], ['cases', renderCases], ['denied', renderDenied]]) {
       el(`br-pager-${key}`).addEventListener('click', e => {
         const b = e.target.closest('button[data-page]');
         if (b) { _page[key] = Number(b.dataset.page); draw(); }

@@ -17,9 +17,10 @@ from typing import Callable, Optional, Tuple
 from . import config
 
 PREFIX = "/api/v1/bridgerules/"
-GET_PATHS = {"status", "rules", "versions", "cases"}
+GET_PATHS = {"status", "rules", "versions", "cases", "open/denied"}
 POST_PATHS = {"rules/save": 45, "rules/toggle": 15, "rules/delete": 15, "mode": 15, "test": 40, "import": 15,
               "cases/save": 15, "cases/delete": 15, "check": 90,
+              "open/analyze": 40, "open/suggest": 85, "open/add": 90,
               "versions/restore": 15, "code": 25, "reload": 90}
 DEFAULT_TOKEN_FILE = "/etc/internet-monitor/bridge-rules-admin.token"
 

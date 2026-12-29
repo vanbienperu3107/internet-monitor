@@ -1581,6 +1581,15 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 #section-bridgerules .ora-wide .input-sm { width: 100%; box-sizing: border-box; }
 .br-form-box { border-bottom: 1px solid var(--border); }
 .br-form-box[hidden] { display: none; }
+.br-hit { border: 1px solid var(--border); border-radius: var(--radius-sm); margin: 0 0 12px; padding: 8px 14px 12px; }
+.br-hit legend { padding: 0 6px; }
+.br-hit p { margin: 0 0 6px; }
+.br-choice { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 13px; cursor: pointer; }
+.br-choice > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.br-choice code, .br-hit code { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12px; }
+.br-choice summary { color: var(--text-muted); }
+#section-bridgerules .ora-textarea { min-height: 84px; }
+.br-denied-head { border-top: 1px solid var(--border); padding-bottom: 6px !important; }
 .br-tab span.br-no { color: var(--accent-danger); font-weight: 600; }
 #section-bridgerules .br-sub { margin: 0 0 8px; color: var(--text-secondary); }
 .br-pager { display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 10px 20px; border-top: 1px solid var(--border); }

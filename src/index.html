@@ -1399,6 +1399,7 @@
         <div class="br-tabs" role="tablist" aria-label="Rule, bộ test và lịch sử">
           <button type="button" class="br-tab" role="tab" id="br-tab-blacklist" data-kind="blacklist" aria-controls="br-panel-rules" aria-selected="true">Deny <span id="br-n-blacklist"></span></button>
           <button type="button" class="br-tab" role="tab" id="br-tab-whitelist" data-kind="whitelist" aria-controls="br-panel-rules" aria-selected="false" tabindex="-1">Allow <span id="br-n-whitelist"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-open" data-kind="open" aria-controls="br-panel-open" aria-selected="false" tabindex="-1">Mở lệnh</button>
           <button type="button" class="br-tab" role="tab" id="br-tab-tests" data-kind="tests" aria-controls="br-panel-tests" aria-selected="false" tabindex="-1">Bộ test <span id="br-n-tests"></span></button>
           <button type="button" class="br-tab" role="tab" id="br-tab-pending" data-kind="pending" aria-controls="br-panel-pending" aria-selected="false" tabindex="-1">Chờ áp dụng <span id="br-n-pending"></span></button>
           <button type="button" class="br-tab" role="tab" id="br-tab-history" data-kind="history" aria-controls="br-panel-history" aria-selected="false" tabindex="-1">Lịch sử <span id="br-n-history"></span></button>
@@ -1435,7 +1436,7 @@
           </select>
         </div>
         <p class="small br-hint" id="br-search-note" role="status" hidden></p>
-        <p class="small muted br-hint">permissive: chạy mọi lệnh, trừ lệnh bị chặn. standard và strict: ssh_exec chỉ chạy lệnh có trong danh sách Allow.</p>
+        <p class="small muted br-hint">permissive: chạy mọi lệnh trừ lệnh khớp Deny; đoạn khớp Allow được bỏ qua khi xét Deny. standard và strict: ssh_exec chỉ chạy lệnh có trong danh sách Allow.</p>
         <div class="table-wrapper">
           <table class="data-table">
             <thead><tr><th scope="col">Bật</th><th scope="col">Mẫu regex</th><th scope="col">Ghi chú</th><th scope="col">Thao tác</th></tr></thead>
@@ -1443,6 +1444,28 @@
           </table>
         </div>
         <div class="br-pager" id="br-pager-rules" hidden></div>
+        </div>
+        <div id="br-panel-open" role="tabpanel" aria-labelledby="br-tab-open" hidden>
+        <div class="br-body">
+          <p class="small br-sub">Dán lệnh đang bị chặn, hoặc mô tả việc cần làm bằng lời rồi bấm Nhờ AI. Không lệnh nào được chạy ở đây.</p>
+          <form id="br-open-form">
+            <textarea class="ora-textarea ora-textarea-sm mono" id="br-open-text" maxlength="8000" required spellcheck="false" aria-label="Lệnh hoặc mô tả" placeholder="cd /opt/app &amp;&amp; ./venv/bin/python -m app&#10;hoặc: cho phép chạy python trong thư mục venv"></textarea>
+            <div class="br-tools mt-4">
+              <button type="submit" class="btn btn-primary btn-sm" id="br-open-check">Tìm cách mở</button>
+              <button type="button" class="btn btn-outline btn-sm" id="br-open-ai">Nhờ AI</button>
+              <span class="small muted">Nhờ AI sẽ gửi nội dung ô trên tới cliproxy, mật khẩu và token được che trước.</span>
+            </div>
+          </form>
+          <div id="br-open-result" class="mt-4" aria-live="polite"></div>
+        </div>
+        <div class="br-body br-denied-head"><strong>Lệnh vừa bị chặn</strong></div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Lúc</th><th scope="col">Lệnh</th><th scope="col">Vì sao bị chặn</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="br-denied"><tr><td colspan="4" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="br-pager" id="br-pager-denied" hidden></div>
         </div>
         <div id="br-panel-tests" role="tabpanel" aria-labelledby="br-tab-tests" hidden>
         <div class="br-body">
@@ -1531,8 +1554,8 @@
   <script src="js/apikeys.js"></script>
   <script src="js/gatepro.js?conn=1"></script>
   <script src="js/wareply.js?v=3"></script>
-  <script src="js/bridgerules.js?v=4"></script>
+  <script src="js/bridgerules.js?v=5"></script>
   <script src="js/model-catalog.js?models=3"></script>
-  <script src="js/app.js?live-scan=8&amp;models=3"></script>
+  <script src="js/app.js?live-scan=9&amp;models=3"></script>
 </body>
 </html>

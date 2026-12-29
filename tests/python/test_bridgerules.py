@@ -50,9 +50,9 @@ def test_disabled_in_demo_and_when_not_configured(agent, monkeypatch):
 
 def test_only_listed_paths_reach_the_agent(agent):
     app = make_app(bridge_admin=agent.admin)
-    for p in ("status", "rules", "versions", "cases"):
+    for p in ("status", "rules", "versions", "cases", "open/denied"):
         assert app.get("/api/v1/bridgerules/" + p)[0] == 200
-    for p in ("rules/save", "rules/toggle", "rules/delete", "mode", "test", "cases/save", "cases/delete", "check", "import", "versions/restore", "code", "reload"):
+    for p in ("rules/save", "rules/toggle", "rules/delete", "mode", "test", "cases/save", "cases/delete", "check", "open/analyze", "open/suggest", "open/add", "import", "versions/restore", "code", "reload"):
         assert app.post("/api/v1/bridgerules/" + p, {})[0] == 200
         assert app.get("/api/v1/bridgerules/" + p)[0] == 404
     n = len(agent.calls)
