@@ -52,14 +52,14 @@ class ModelCatalogClient:
             fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready",
                       "window_limit", "configured")
             rows = [{name: row[name] for name in fields} for row in models]
-            return 200, {"models": rows, "editable": self.write_enabled and data.get("editable") is True}
+            return 200, {"models": rows, "revision": data["revision"], "editable": self.write_enabled and data.get("editable") is True}
         except (OSError, TypeError, ValueError, KeyError):
             return 502, {"error": "Không đọc được danh mục model từ gateway"}
 
     def save(self, settings):
         if not self.write_enabled:
             return 403, {"error": "Chưa bật quyền sửa cấu hình"}
-        if settings.keys() != {"name", "model", "context_tokens", "enabled"}:
+        if settings.keys() != {"name", "model", "context_tokens", "enabled", "revision"}:
             return 400, {"error": "Cấu hình không hợp lệ"}
         req = request.Request(self.url, data=json.dumps(settings).encode(),
                               headers={"Authorization": "Bearer " + self.token,
@@ -71,6 +71,8 @@ class ModelCatalogClient:
         except HTTPError as exc:
             if exc.code in (401, 403):
                 return 403, {"error": "Không có quyền sửa cấu hình"}
+            if exc.code == 409:
+                return 409, {"error": "Cấu hình đã thay đổi. Hãy tải lại trước khi lưu."}
             if exc.code == 422:
                 return 422, {"error": "Kiểm tra tên model, alias và giới hạn context"}
         except (OSError, ValueError, TypeError, AttributeError):
