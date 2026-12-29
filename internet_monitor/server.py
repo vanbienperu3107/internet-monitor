@@ -777,7 +777,13 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
             if self.headers.get(API_HEADER) != "1":
                 return self._reply(403, {"error": f"missing {API_HEADER} header"})
             origin = self.headers.get("Origin")
-            if origin and not allow_remote:
+            path, _ = self._split()
+            catalog_post = path == "/api/v1/model-catalog"
+            if catalog_post:
+                allowed = config.env("MODEL_CATALOG_EDITOR_ORIGIN")
+                if not allowed or not origin or origin != allowed:
+                    return self._reply(403, {"error": "Không có quyền sửa cấu hình"})
+            elif origin and not allow_remote:
                 host = origin.split("://", 1)[-1].rsplit(":", 1)[0]
                 if not is_loopback(host):
                     return self._reply(403, {"error": "cross-origin request refused"})
@@ -793,11 +799,6 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
                     return self._reply(400, {"error": "invalid JSON"})
                 if not isinstance(body, dict):
                     return self._reply(400, {"error": "JSON body must be an object"})
-            path, _ = self._split()
-            if path == "/api/v1/model-catalog":
-                allowed = config.env("MODEL_CATALOG_EDITOR_ORIGIN")
-                if not allowed or not origin or origin != allowed:
-                    return self._reply(403, {"error": "Không có quyền sửa cấu hình"})
             return self._reply(*app.post(path, body))
 
         def _static(self, path: str) -> None:
