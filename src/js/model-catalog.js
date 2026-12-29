@@ -16,8 +16,9 @@ const ModelCatalogView = (() => {
   function counterStatus(item) {
     if (item.reference) return 'Tham khảo';
     if (!item.enabled) return 'Đã tắt';
+    if (item.count_method === 'openai' && item.tokenizer_ready) return 'OpenAI · Ước lượng';
     if (item.count_method === 'utf8' && item.tokenizer_ready) return 'Ước lượng UTF-8';
-    if (item.tokenizer_ready) return 'Ước lượng';
+    if (item.tokenizer_ready) return item.count_options?.includes('qwen') ? 'Qwen · Ước lượng' : 'OpenAI · Ước lượng';
     if (item.context_tokens) return 'Chưa có bộ đếm';
     if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
       return 'Cần ánh xạ';
@@ -131,7 +132,23 @@ const ModelCatalogView = (() => {
     el('alias-label').hidden = !item || locked || Boolean(item.model);
     el('alias').checked = Boolean(item?.model);
     toggleAlias();
-    el('method').value = item?.enabled === false ? 'off' : item?.count_method || 'auto';
+    const labels = {
+      openai: 'OpenAI / ChatGPT (o200k_base)',
+      qwen: 'Qwen (tokenizer cục bộ)',
+      utf8: 'Ước lượng UTF-8 (2 byte/token)',
+      off: 'Tắt đếm'
+    };
+    const options = item?.count_options || [];
+    const method = el('method');
+    method.replaceChildren(...options.filter(key => Object.hasOwn(labels, key))
+      .map(key => new Option(labels[key], key)));
+    const selectedMethod = item?.enabled === false ? 'off' : item?.count_method;
+    method.value = selectedMethod === 'auto' && item.tokenizer_ready
+      ? (options.includes('qwen') ? 'qwen' : 'openai') : selectedMethod;
+    if (method.selectedIndex === -1) {
+      method.prepend(new Option('Chọn cách đếm token', ''));
+      method.value = '';
+    }
     el('window').max = item?.window_limit || 2000000;
     el('window').value = item?.model ? '' : item?.context_tokens || '';
     el('window').placeholder = '1 – ' + format(Number(el('window').max));
@@ -146,6 +163,7 @@ const ModelCatalogView = (() => {
     el('window-label').hidden = alias;
     el('window').disabled = alias;
     el('method-label').hidden = alias;
+    el('method').disabled = alias;
     el('error').textContent = '';
   }
 
@@ -177,7 +195,8 @@ const ModelCatalogView = (() => {
     const data = { name, revision, model: target || null,
       context_tokens: target ? null : Number(el('window').value),
       enabled: Boolean(target) || el('method').value !== 'off',
-      count_method: !target && el('method').value === 'utf8' ? 'utf8' : 'auto' };
+      count_method: !target && ['openai', 'utf8'].includes(el('method').value)
+        ? el('method').value : 'auto' };
     el('save').disabled = true;
     try {
       await DataSource.saveModel(data);
@@ -200,11 +219,7 @@ const ModelCatalogView = (() => {
     const method = document.createElement('label');
     method.id = 'models-method-label';
     method.innerHTML = `Cách đếm token
-      <select class="input-sm" id="models-method">
-        <option value="auto">Tự động theo model</option>
-        <option value="utf8">Ước lượng UTF-8 (2 byte/token)</option>
-        <option value="off">Tắt đếm</option>
-      </select>`;
+      <select class="input-sm" id="models-method" required></select>`;
     el('enabled-label').replaceWith(method);
     el('refresh').addEventListener('click', show);
     const pager = document.createElement('nav');
