@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?war=2" />
   <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -80,6 +80,26 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span class="nav-label">KEY</span>
       </a>
+      <a href="#gatepro" class="nav-item" id="nav-gatepro" data-section="gatepro" title="GatePro" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
+        <span class="nav-label">GatePro</span>
+      </a>
+      <a href="#wareply" class="nav-item" id="nav-wareply" data-section="wareply" title="Tự trả lời" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 11.5l2 2 4-4"/></svg>
+        <span class="nav-label">Tự trả lời</span>
+      </a>
+      <div class="nav-group" id="nav-group-rules" hidden>
+        <button type="button" class="nav-group-btn" id="nav-rules" aria-expanded="true" aria-controls="nav-rules-sub">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Rules</span>
+          <svg class="nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <div class="nav-sub" id="nav-rules-sub">
+          <a href="#bridgerules" class="nav-item" id="nav-bridgerules" data-section="bridgerules" title="Bridge Rules">
+            <span class="nav-label">Bridge Rules</span>
+          </a>
+        </div>
+      </div>
     </nav>
     <div class="sidebar-footer">
       <a href="https://github.com/qmmughal/internet-monitor" target="_blank" rel="noopener noreferrer" class="github-link" title="View on GitHub">
@@ -1179,7 +1199,6 @@
       </div>
     </section>
 
-    <!-- ── KEY (API keys) SECTION ─────────────────────────────── -->
     <section class="section hidden" id="section-models">
       <div class="section-header"><h1>Models</h1></div>
       <div class="card">
@@ -1220,6 +1239,7 @@
         </form>
       </dialog>
     </section>
+    <!-- ── KEY (API keys) SECTION ─────────────────────────────── -->
     <section class="section hidden" id="section-apikeys">
       <div class="section-header">
         <h1>KEY</h1>
@@ -1273,6 +1293,242 @@
         <pre class="ora-pre" id="key-usage"></pre>
       </div>
     </section>
+
+    <!-- ── GATEPRO SECTION ────────────────────────────────────── -->
+    <section class="section hidden" id="section-gatepro">
+      <div class="section-header">
+        <h1>GatePro</h1>
+        <p>Password of the mailbox GatePro reads its OTP codes from. A new password is checked with the mail server and saved only if it works.</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Mailbox</span>
+          <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="gp-refresh">Refresh</button></div>
+        </div>
+        <p class="small" id="gp-server" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">GatePro user</th><th scope="col">Mail user</th><th scope="col">Mail password</th><th scope="col">Updated</th><th scope="col">Last GatePro login</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="gp-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Firewall connections</span></div>
+        <p class="small" id="gp-conn-summary" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Node</th><th scope="col">IP</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Last error</th></tr></thead>
+            <tbody id="gp-conn-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mt-4" id="gp-form-card" hidden>
+        <div class="card-header"><span class="card-title" id="gp-form-title">Mail password</span></div>
+        <form class="ora-form" id="gp-form" autocomplete="off">
+          <input type="hidden" name="username" />
+          <label>Mail user
+            <input class="input-sm" type="text" name="mail_username" required maxlength="320" />
+          </label>
+          <label>New mail password
+            <input class="input-sm" type="password" name="mail_password" required maxlength="1024" autocomplete="new-password" />
+          </label>
+          <div class="ora-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm" id="gp-save">Check and save</button>
+            <button type="button" class="btn btn-outline btn-sm" id="gp-cancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ── WHATSAPP AUTO REPLY SECTION ────────────────────── -->
+    <section class="section hidden" id="section-wareply">
+      <div class="section-header">
+        <h1>Tự trả lời WhatsApp</h1>
+        <p>Bot trả lời thay anh, reply đúng tin được hỏi, đầu tin có 🤖. Thay đổi có hiệu lực trong khoảng 5 giây.</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Công tắc tổng</span>
+          <div class="card-actions uplink-switch">
+            <button type="button" class="btn btn-outline btn-sm" id="war-refresh">Tải lại</button>
+            <label class="toggle" title="Bật/tắt tất cả"><input type="checkbox" id="war-master" aria-label="Bật/tắt tự trả lời tất cả" /><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+        <p class="small" id="war-status" role="status">Đang tải…</p>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Cá nhân</span></div>
+        <p class="small">Chat riêng. "Chỉ khi hỏi": bỏ qua câu kể. "Mọi tin": đáp cả câu kể, trừ tin chỉ có emoji hoặc link.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bật</th><th scope="col">Tên</th><th scope="col">Số</th><th scope="col">Trả lời khi</th><th scope="col">Giọng trả lời</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="war-person-tbody"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="war-add">
+          <label for="war-person-q">Thêm người từ danh bạ</label>
+          <input class="input-sm" type="search" id="war-person-q" maxlength="80" autocomplete="off" placeholder="Gõ tên hoặc số điện thoại…" />
+          <div class="war-results" id="war-person-results" aria-live="polite" hidden></div>
+        </div>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Nhóm</span></div>
+        <p class="small">Bot chỉ trả lời khi anh bị tag tên. Bất kỳ ai trong nhóm tag đều được trả lời.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bật</th><th scope="col">Tên nhóm</th><th scope="col">Giọng trả lời</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="war-group-tbody"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="war-add">
+          <label for="war-group-q">Thêm nhóm</label>
+          <input class="input-sm" type="search" id="war-group-q" maxlength="80" autocomplete="off" placeholder="Gõ tên nhóm…" />
+          <div class="war-results" id="war-group-results" aria-live="polite" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── BRIDGE RULES SECTION ───────────────────────────── -->
+    <section class="section hidden" id="section-bridgerules">
+      <div class="section-header">
+        <h1>Bridge Rules</h1>
+        <p>Rule chặn và cho phép lệnh của bridge MCP. Sửa rule chỉ lưu nháp; bấm Reload để áp dụng ngay, không restart bridge.</p>
+      </div>
+      <div class="card" id="br-main">
+        <div class="br-tabs" role="tablist" aria-label="Rule, bộ test và lịch sử">
+          <button type="button" class="br-tab" role="tab" id="br-tab-blacklist" data-kind="blacklist" aria-controls="br-panel-rules" aria-selected="true">Deny <span id="br-n-blacklist"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-whitelist" data-kind="whitelist" aria-controls="br-panel-rules" aria-selected="false" tabindex="-1">Allow <span id="br-n-whitelist"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-open" data-kind="open" aria-controls="br-panel-open" aria-selected="false" tabindex="-1">Mở lệnh</button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-tests" data-kind="tests" aria-controls="br-panel-tests" aria-selected="false" tabindex="-1">Bộ test <span id="br-n-tests"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-pending" data-kind="pending" aria-controls="br-panel-pending" aria-selected="false" tabindex="-1">Chờ áp dụng <span id="br-n-pending"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-history" data-kind="history" aria-controls="br-panel-history" aria-selected="false" tabindex="-1">Lịch sử <span id="br-n-history"></span></button>
+          <button type="button" class="br-tab" role="tab" id="br-tab-bridge" data-kind="bridge" aria-controls="br-panel-bridge" aria-selected="false" tabindex="-1">Bridge đang chạy <span id="br-n-bridge"></span></button>
+        </div>
+        <div id="br-panel-rules" role="tabpanel" aria-labelledby="br-tab-blacklist">
+        <div class="br-body br-form-box" id="br-form-card" hidden>
+          <strong id="br-form-title">Thêm rule</strong>
+          <form class="ora-form" id="br-form" autocomplete="off">
+          <label>Loại
+            <select class="input-sm" name="kind"><option value="blacklist">Deny (chặn)</option><option value="whitelist">Allow (cho phép)</option></select>
+          </label>
+          <label class="ora-wide">Mẫu regex
+            <input class="input-sm mono" type="text" name="pattern" required maxlength="1000" placeholder="(?i)\breboot\b" spellcheck="false" />
+          </label>
+          <label class="ora-wide">Ghi chú
+            <input class="input-sm" type="text" name="note" maxlength="300" placeholder="Vì sao có rule này" />
+          </label>
+          <div class="ora-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm">Lưu nháp</button>
+            <button type="button" class="btn btn-outline btn-sm" id="br-cancel">Hủy</button>
+          </div>
+        </form>
+        </div>
+        <div class="br-body br-tools">
+          <button type="button" class="btn btn-primary btn-sm" id="br-add">Thêm rule</button>
+          <input class="input-sm" type="search" id="br-filter" maxlength="2000" autocomplete="off" placeholder="Tìm theo mẫu, ghi chú, hoặc dán một lệnh để tìm rule khớp…" aria-label="Tìm rule" />
+          <select class="input-sm" id="br-state-filter" aria-label="Lọc theo trạng thái"><option value="">Bật và tắt</option><option value="on">Đang bật</option><option value="off">Đang tắt</option></select>
+          <label class="small" for="br-mode" title="permissive: chạy mọi lệnh trừ lệnh bị chặn">Mode</label>
+          <select class="input-sm" id="br-mode">
+            <option value="permissive">permissive</option>
+            <option value="standard">standard</option>
+            <option value="strict">strict</option>
+          </select>
+        </div>
+        <p class="small br-hint" id="br-search-note" role="status" hidden></p>
+        <p class="small muted br-hint">permissive: chạy mọi lệnh trừ lệnh khớp Deny; đoạn khớp Allow được bỏ qua khi xét Deny. standard và strict: ssh_exec chỉ chạy lệnh có trong danh sách Allow.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bật</th><th scope="col">Mẫu regex</th><th scope="col">Ghi chú</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="br-tbody"><tr><td colspan="4" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="br-pager" id="br-pager-rules" hidden></div>
+        </div>
+        <div id="br-panel-open" role="tabpanel" aria-labelledby="br-tab-open" hidden>
+        <div class="br-body">
+          <p class="small br-sub">Dán lệnh đang bị chặn, hoặc mô tả việc cần làm bằng lời rồi bấm Nhờ AI. Không lệnh nào được chạy ở đây.</p>
+          <form id="br-open-form">
+            <textarea class="ora-textarea ora-textarea-sm mono" id="br-open-text" maxlength="8000" required spellcheck="false" aria-label="Lệnh hoặc mô tả" placeholder="cd /opt/app &amp;&amp; ./venv/bin/python -m app&#10;hoặc: cho phép chạy python trong thư mục venv"></textarea>
+            <div class="br-tools mt-4">
+              <button type="submit" class="btn btn-primary btn-sm" id="br-open-check">Tìm cách mở</button>
+              <button type="button" class="btn btn-outline btn-sm" id="br-open-ai">Nhờ AI</button>
+              <span class="small muted">Nhờ AI sẽ gửi nội dung ô trên tới cliproxy, mật khẩu và token được che trước.</span>
+            </div>
+          </form>
+          <div id="br-open-result" class="mt-4" aria-live="polite"></div>
+        </div>
+        <div class="br-body br-denied-head"><strong>Lệnh vừa bị chặn</strong></div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Lúc</th><th scope="col">Lệnh</th><th scope="col">Vì sao bị chặn</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="br-denied"><tr><td colspan="4" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="br-pager" id="br-pager-denied" hidden></div>
+        </div>
+        <div id="br-panel-tests" role="tabpanel" aria-labelledby="br-tab-tests" hidden>
+        <div class="br-body">
+          <p class="small br-sub">Thử một lệnh. Do chính bridge phán quyết, lệnh không được chạy.</p>
+          <form class="br-tools" id="br-test-form">
+            <input class="input-sm br-grow mono" type="text" id="br-command" maxlength="2000" required placeholder="systemctl restart nginx" aria-label="Lệnh cần thử" />
+            <button type="submit" class="btn btn-outline btn-sm">Thử</button>
+          </form>
+          <div id="br-test-result" aria-live="polite"></div>
+          <div class="br-tools mt-4">
+            <button type="button" class="btn btn-primary btn-sm" id="br-check">Chạy bộ test</button>
+            <button type="button" class="btn btn-outline btn-sm" id="br-case-add">Thêm lệnh test</button>
+            <span class="small muted">Chạy trên bản nháp. Reload tự chạy lại và không áp dụng nếu có test không đạt.</span>
+          </div>
+          <form class="br-tools mt-4" id="br-case-form" hidden>
+            <input class="input-sm br-grow mono" type="text" name="command" maxlength="2000" required placeholder="systemctl restart nginx" aria-label="Lệnh test" />
+            <select class="input-sm" name="expect" aria-label="Kết quả mong đợi"><option value="deny">Phải bị chặn</option><option value="allow">Phải được chạy</option></select>
+            <input class="input-sm" type="text" name="note" maxlength="300" placeholder="Ghi chú" aria-label="Ghi chú" />
+            <button type="submit" class="btn btn-primary btn-sm">Lưu</button>
+            <button type="button" class="btn btn-outline btn-sm" id="br-case-cancel">Hủy</button>
+          </form>
+          <div class="small mt-4" id="br-check-result" role="status"></div>
+        </div>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Lệnh</th><th scope="col">Mong đợi</th><th scope="col">Kết quả</th><th scope="col">Ghi chú</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="br-cases"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="br-pager" id="br-pager-cases" hidden></div>
+        </div>
+        <div id="br-panel-pending" role="tabpanel" aria-labelledby="br-tab-pending" hidden>
+        <div class="br-body">
+          <div id="br-diff"></div>
+          <div class="br-tools mt-4">
+            <input class="input-sm br-grow" type="text" id="br-note" maxlength="300" placeholder="Lý do thay đổi (không bắt buộc)" aria-label="Lý do thay đổi" />
+          </div>
+          <div class="br-tools mt-4" id="br-code-row" hidden>
+            <label for="br-code" class="small">Thay đổi này nới lỏng rule. Nhập mã 6 số vừa gửi qua Telegram rồi bấm Reload:</label>
+            <input class="input-sm" type="text" id="br-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" />
+            <button type="button" class="btn btn-outline btn-sm" id="br-resend">Gửi mã khác</button>
+          </div>
+        </div>
+        <div class="br-body br-tools br-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="br-reload" disabled>Reload</button>
+          <button type="button" class="btn btn-outline btn-sm" id="br-discard" hidden>Lấy lại từ bridge</button>
+        </div>
+        </div>
+        <div id="br-panel-history" role="tabpanel" aria-labelledby="br-tab-history" hidden>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bản</th><th scope="col">Lúc</th><th scope="col">Lý do</th><th scope="col">Thay đổi</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="br-versions"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="br-pager" id="br-pager-versions" hidden></div>
+        </div>
+        <div id="br-panel-bridge" role="tabpanel" aria-labelledby="br-tab-bridge" hidden>
+          <p class="small br-body" id="br-status" role="status">Đang tải…</p>
+          <div class="br-body br-tools br-actions"><button type="button" class="btn btn-outline btn-sm" id="br-refresh">Tải lại trang</button></div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast notifications -->
@@ -1296,7 +1552,10 @@
   <script src="js/vocswebtool.js"></script>
   <script src="js/aissh.js?ipsearch=2"></script>
   <script src="js/apikeys.js"></script>
-  <script src="js/model-catalog.js?edit=1"></script>
-  <script src="js/app.js?live-scan=2&amp;models=1"></script>
+  <script src="js/gatepro.js?conn=1"></script>
+  <script src="js/wareply.js?v=3"></script>
+  <script src="js/bridgerules.js?v=5"></script>
+  <script src="js/model-catalog.js?models=3"></script>
+  <script src="js/app.js?live-scan=9&amp;models=3"></script>
 </body>
 </html>

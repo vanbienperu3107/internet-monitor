@@ -50,6 +50,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   AiSshView.init();
   ApiKeysView.init();
   ModelCatalogView.init();
+  GateProView.init();
+  WaReplyView.init();
+  BridgeRulesView.init();
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
   if (DataSource.mode() === 'live') { // fill the channel map from the OS scan list without a click
@@ -158,6 +161,9 @@ function navigateTo(section) {
   if (section === 'aissh') AiSshView.show();
   if (section === 'apikeys') ApiKeysView.show();
   if (section === 'models') ModelCatalogView.show();
+  if (section === 'gatepro') GateProView.show();
+  if (section === 'wareply') WaReplyView.show();
+  if (section === 'bridgerules') BridgeRulesView.show();
 }
 
 /* ═══════════════════════════════════════════════════════════════
