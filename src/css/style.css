@@ -1541,6 +1541,20 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 .table-pager:empty { display: none; }
 .table-pager label { display: inline-flex; align-items: center; gap: 6px; }
 
+/* Auto reply: contact / group picker */
+#section-wareply .card > p { margin: 12px 20px; }
+#section-wareply select.input-sm { min-width: 210px; }
+#section-wareply select.war-mode { min-width: 130px; }
+.war-add { padding: 14px 20px 18px; border-top: 1px solid var(--border); max-width: 560px; }
+.war-add label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--text-secondary); }
+.war-add input { width: 100%; box-sizing: border-box; }
+.war-results { margin-top: 6px; max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.war-results[hidden] { display: none; }
+.war-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px; color: var(--text-primary); border-bottom: 1px solid var(--border); }
+.war-item:last-child { border-bottom: none; }
+.war-item > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.war-item small { display: block; color: var(--text-muted); }
+
 /* ── Bridge Rules ─────────────────────────────────────────── */
 .br-tabs { display: flex; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--border); }
 .br-tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 12px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-secondary); cursor: pointer; }

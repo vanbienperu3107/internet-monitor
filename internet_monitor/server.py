@@ -30,7 +30,7 @@ from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
 from . import model_catalog
-from . import __version__, ai, aissh, apikeys, apps, audit, bridgerules, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wifimgr
+from . import __version__, ai, aissh, apikeys, apps, audit, bridgerules, channels, config, devices, gatepro, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wareply, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -114,7 +114,7 @@ class App:
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
                  pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None, key_admin=None,
-                 bridge_admin=None) -> None:
+                 gatepro_admin=None, wareply_admin=None, bridge_admin=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -155,6 +155,8 @@ class App:
         self.vocs_admin = vocs_admin if vocs_admin is not None else vocswebtool.VocsWebtoolAdmin.from_env()
         self.model_catalog = model_catalog.ModelCatalogClient.from_env()
         self.key_admin = key_admin if key_admin is not None else apikeys.ApiKeyAdmin.from_env()
+        self.gatepro_admin = gatepro_admin if gatepro_admin is not None else gatepro.GateProAdmin.from_env()
+        self.wareply_admin = wareply_admin if wareply_admin is not None else wareply.WaReplyAdmin.from_env()
         self.bridge_admin = bridge_admin if bridge_admin is not None else bridgerules.BridgeRulesAdmin.from_env()
 
     # ── helpers ─────────────────────────────────────────────────
@@ -276,6 +278,20 @@ class App:
             return 503, {"error": "API key admin is not configured (INTERNET_MONITOR_API_KEYS_URL)"}
         return self.key_admin.forward(method, path, body)
 
+    def _gatepro(self, method: str, path: str, body: Optional[dict]):
+        if self.demo:
+            return 400, {"error": "GatePro admin is disabled in demo mode"}
+        if self.gatepro_admin is None:
+            return 503, {"error": "GatePro admin is not configured (INTERNET_MONITOR_GATEPRO_URL)"}
+        return self.gatepro_admin.forward(method, path, body)
+
+    def _wareply(self, method: str, path: str, body: Optional[dict]):
+        if self.demo:
+            return 400, {"error": "WhatsApp auto-reply admin is disabled in demo mode"}
+        if self.wareply_admin is None:
+            return 503, {"error": "WhatsApp auto-reply admin is not configured (INTERNET_MONITOR_WA_REPLY_URL)"}
+        return self.wareply_admin.forward(method, path, body)
+
     def _bridge(self, method: str, path: str, body: Optional[dict]):
         if self.demo:
             return 400, {"error": "Bridge Rules is disabled in demo mode"}
@@ -298,6 +314,10 @@ class App:
             return self._ssh("GET", path, None)
         if path.startswith(apikeys.PREFIX):
             return self._keys("GET", path, None)
+        if path.startswith(gatepro.PREFIX):
+            return self._gatepro("GET", path, None)
+        if path.startswith(wareply.PREFIX):
+            return self._wareply("GET", path, None)
         if path.startswith(bridgerules.PREFIX):
             return self._bridge("GET", path, None)
         if path == "/api/v1/status":
@@ -480,6 +500,10 @@ class App:
             return self._ssh("POST", path, b)
         if path.startswith(apikeys.PREFIX):
             return self._keys("POST", path, b)
+        if path.startswith(gatepro.PREFIX):
+            return self._gatepro("POST", path, b)
+        if path.startswith(wareply.PREFIX):
+            return self._wareply("POST", path, b)
         if path.startswith(bridgerules.PREFIX):
             return self._bridge("POST", path, b)
         if path == "/api/v1/wifi/scan":

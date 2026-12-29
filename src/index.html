@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?war=2" />
   <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -79,6 +79,14 @@
       <a href="#apikeys" class="nav-item" id="nav-apikeys" data-section="apikeys" title="KEY" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span class="nav-label">KEY</span>
+      </a>
+      <a href="#gatepro" class="nav-item" id="nav-gatepro" data-section="gatepro" title="GatePro" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
+        <span class="nav-label">GatePro</span>
+      </a>
+      <a href="#wareply" class="nav-item" id="nav-wareply" data-section="wareply" title="Tự trả lời" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M9 11.5l2 2 4-4"/></svg>
+        <span class="nav-label">Tự trả lời</span>
       </a>
       <div class="nav-group" id="nav-group-rules" hidden>
         <button type="button" class="nav-group-btn" id="nav-rules" aria-expanded="true" aria-controls="nav-rules-sub">
@@ -1191,7 +1199,6 @@
       </div>
     </section>
 
-    <!-- ── KEY (API keys) SECTION ─────────────────────────────── -->
     <section class="section hidden" id="section-models">
       <div class="section-header"><h1>Models</h1></div>
       <div class="card">
@@ -1232,6 +1239,7 @@
         </form>
       </dialog>
     </section>
+    <!-- ── KEY (API keys) SECTION ─────────────────────────────── -->
     <section class="section hidden" id="section-apikeys">
       <div class="section-header">
         <h1>KEY</h1>
@@ -1283,6 +1291,101 @@
       <div class="card mt-4">
         <div class="card-header"><span class="card-title">Use from a system</span></div>
         <pre class="ora-pre" id="key-usage"></pre>
+      </div>
+    </section>
+
+    <!-- ── GATEPRO SECTION ────────────────────────────────────── -->
+    <section class="section hidden" id="section-gatepro">
+      <div class="section-header">
+        <h1>GatePro</h1>
+        <p>Password of the mailbox GatePro reads its OTP codes from. A new password is checked with the mail server and saved only if it works.</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Mailbox</span>
+          <div class="card-actions"><button type="button" class="btn btn-outline btn-sm" id="gp-refresh">Refresh</button></div>
+        </div>
+        <p class="small" id="gp-server" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">GatePro user</th><th scope="col">Mail user</th><th scope="col">Mail password</th><th scope="col">Updated</th><th scope="col">Last GatePro login</th><th scope="col">Actions</th></tr></thead>
+            <tbody id="gp-tbody"><tr><td colspan="6" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Firewall connections</span></div>
+        <p class="small" id="gp-conn-summary" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Node</th><th scope="col">IP</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Last error</th></tr></thead>
+            <tbody id="gp-conn-tbody"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card mt-4" id="gp-form-card" hidden>
+        <div class="card-header"><span class="card-title" id="gp-form-title">Mail password</span></div>
+        <form class="ora-form" id="gp-form" autocomplete="off">
+          <input type="hidden" name="username" />
+          <label>Mail user
+            <input class="input-sm" type="text" name="mail_username" required maxlength="320" />
+          </label>
+          <label>New mail password
+            <input class="input-sm" type="password" name="mail_password" required maxlength="1024" autocomplete="new-password" />
+          </label>
+          <div class="ora-form-actions">
+            <button type="submit" class="btn btn-primary btn-sm" id="gp-save">Check and save</button>
+            <button type="button" class="btn btn-outline btn-sm" id="gp-cancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ── WHATSAPP AUTO REPLY SECTION ────────────────────── -->
+    <section class="section hidden" id="section-wareply">
+      <div class="section-header">
+        <h1>Tự trả lời WhatsApp</h1>
+        <p>Bot trả lời thay anh, reply đúng tin được hỏi, đầu tin có 🤖. Thay đổi có hiệu lực trong khoảng 5 giây.</p>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Công tắc tổng</span>
+          <div class="card-actions uplink-switch">
+            <button type="button" class="btn btn-outline btn-sm" id="war-refresh">Tải lại</button>
+            <label class="toggle" title="Bật/tắt tất cả"><input type="checkbox" id="war-master" aria-label="Bật/tắt tự trả lời tất cả" /><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+        <p class="small" id="war-status" role="status">Đang tải…</p>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Cá nhân</span></div>
+        <p class="small">Chat riêng. "Chỉ khi hỏi": bỏ qua câu kể. "Mọi tin": đáp cả câu kể, trừ tin chỉ có emoji hoặc link.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bật</th><th scope="col">Tên</th><th scope="col">Số</th><th scope="col">Trả lời khi</th><th scope="col">Giọng trả lời</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="war-person-tbody"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="war-add">
+          <label for="war-person-q">Thêm người từ danh bạ</label>
+          <input class="input-sm" type="search" id="war-person-q" maxlength="80" autocomplete="off" placeholder="Gõ tên hoặc số điện thoại…" />
+          <div class="war-results" id="war-person-results" aria-live="polite" hidden></div>
+        </div>
+      </div>
+      <div class="card mt-4">
+        <div class="card-header"><span class="card-title">Nhóm</span></div>
+        <p class="small">Bot chỉ trả lời khi anh bị tag tên. Bất kỳ ai trong nhóm tag đều được trả lời.</p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Bật</th><th scope="col">Tên nhóm</th><th scope="col">Giọng trả lời</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="war-group-tbody"><tr><td colspan="5" class="empty-state">Đang tải…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="war-add">
+          <label for="war-group-q">Thêm nhóm</label>
+          <input class="input-sm" type="search" id="war-group-q" maxlength="80" autocomplete="off" placeholder="Gõ tên nhóm…" />
+          <div class="war-results" id="war-group-results" aria-live="polite" hidden></div>
+        </div>
       </div>
     </section>
 
@@ -1426,8 +1529,10 @@
   <script src="js/vocswebtool.js"></script>
   <script src="js/aissh.js?ipsearch=2"></script>
   <script src="js/apikeys.js"></script>
+  <script src="js/gatepro.js?conn=1"></script>
+  <script src="js/wareply.js?v=3"></script>
   <script src="js/bridgerules.js?v=4"></script>
-  <script src="js/model-catalog.js?edit=1"></script>
-  <script src="js/app.js?live-scan=3&amp;models=1"></script>
+  <script src="js/model-catalog.js?models=3"></script>
+  <script src="js/app.js?live-scan=8&amp;models=3"></script>
 </body>
 </html>
