@@ -16,9 +16,11 @@ const ModelCatalogView = (() => {
   function counterStatus(item) {
     if (item.reference) return 'Tham khảo';
     if (!item.enabled) return 'Đã tắt';
+    if (item.count_method === 'anthropic' && item.tokenizer_ready) return 'Anthropic · CLIProxy';
+    if (item.count_method === 'qwen' && item.tokenizer_ready) return 'Qwen3-8B · Ước lượng';
     if (item.count_method === 'openai' && item.tokenizer_ready) return 'OpenAI · Ước lượng';
     if (item.count_method === 'utf8' && item.tokenizer_ready) return 'Ước lượng UTF-8';
-    if (item.tokenizer_ready) return item.count_options?.includes('qwen') ? 'Qwen · Ước lượng' : 'OpenAI · Ước lượng';
+    if (item.tokenizer_ready) return item.model === 'Qwen/Qwen3-8B' || item.name === 'Qwen/Qwen3-8B' ? 'Qwen · Ước lượng' : 'OpenAI · Ước lượng';
     if (item.context_tokens) return 'Chưa có bộ đếm';
     if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
       return 'Cần ánh xạ';
@@ -134,7 +136,8 @@ const ModelCatalogView = (() => {
     toggleAlias();
     const labels = {
       openai: 'OpenAI / ChatGPT (o200k_base)',
-      qwen: 'Qwen (tokenizer cục bộ)',
+      anthropic: 'Anthropic / Claude (qua CLIProxy)',
+      qwen: 'Qwen3-8B (tokenizer cục bộ)',
       utf8: 'Ước lượng UTF-8 (2 byte/token)',
       off: 'Tắt đếm'
     };
@@ -144,7 +147,7 @@ const ModelCatalogView = (() => {
       .map(key => new Option(labels[key], key)));
     const selectedMethod = item?.enabled === false ? 'off' : item?.count_method;
     method.value = selectedMethod === 'auto' && item.tokenizer_ready
-      ? (options.includes('qwen') ? 'qwen' : 'openai') : selectedMethod;
+      ? (item.name === 'Qwen/Qwen3-8B' ? 'qwen' : 'openai') : selectedMethod;
     if (method.selectedIndex === -1) {
       method.prepend(new Option('Chọn cách đếm token', ''));
       method.value = '';
@@ -195,7 +198,7 @@ const ModelCatalogView = (() => {
     const data = { name, revision, model: target || null,
       context_tokens: target ? null : Number(el('window').value),
       enabled: Boolean(target) || el('method').value !== 'off',
-      count_method: !target && ['openai', 'utf8'].includes(el('method').value)
+      count_method: !target && ['openai', 'utf8', 'anthropic', 'qwen'].includes(el('method').value)
         ? el('method').value : 'auto' };
     el('save').disabled = true;
     try {
