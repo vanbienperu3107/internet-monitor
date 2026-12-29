@@ -16,6 +16,7 @@ const ModelCatalogView = (() => {
   function counterStatus(item) {
     if (item.reference) return 'Tham khảo';
     if (!item.enabled) return 'Đã tắt';
+    if (item.count_method === 'utf8' && item.tokenizer_ready) return 'Ước lượng UTF-8';
     if (item.tokenizer_ready) return 'Ước lượng';
     if (item.context_tokens) return 'Chưa có bộ đếm';
     if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
@@ -119,13 +120,13 @@ const ModelCatalogView = (() => {
     if (target.selectedIndex === -1) target.value = '';
     const alias = Boolean(target.value);
     el('window-label').hidden = alias;
-    el('enabled-label').hidden = alias;
+    el('method-label').hidden = alias;
+    el('method').value = item?.enabled === false ? 'off' : item?.count_method || 'auto';
     el('window').disabled = alias;
     el('window').max = item?.window_limit || 2000000;
     el('window').value = item?.model ? '' : item?.context_tokens || '';
     el('window').placeholder = '1 – ' + format(Number(el('window').max));
-    el('enabled-label').lastChild.textContent = ' Bật model';
-    el('enabled').checked = item?.enabled !== false;
+
   }
 
   function edit(item) {
@@ -155,7 +156,8 @@ const ModelCatalogView = (() => {
     }
     const data = { name, revision, model: target || null,
       context_tokens: target ? null : Number(el('window').value),
-      enabled: target || el('enabled').checked ? true : false };
+      enabled: Boolean(target) || el('method').value !== 'off',
+      count_method: !target && el('method').value === 'utf8' ? 'utf8' : 'auto' };
     el('save').disabled = true;
     try {
       await DataSource.saveModel(data);
@@ -171,6 +173,15 @@ const ModelCatalogView = (() => {
   }
 
   function init() {
+    const method = document.createElement('label');
+    method.id = 'models-method-label';
+    method.innerHTML = `Cách đếm token
+      <select class="input-sm" id="models-method">
+        <option value="auto">Tự động theo model</option>
+        <option value="utf8">Ước lượng UTF-8 (2 byte/token)</option>
+        <option value="off">Tắt đếm</option>
+      </select>`;
+    el('enabled-label').replaceWith(method);
     el('refresh').addEventListener('click', show);
     const pager = document.createElement('nav');
     pager.id = 'models-pager';
