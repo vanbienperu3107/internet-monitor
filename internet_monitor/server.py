@@ -455,6 +455,10 @@ class App:
             lock.release()
 
     def _post(self, path: str, b: dict):
+        if path == "/api/v1/model-catalog":
+            if self.demo or self.model_catalog is None:
+                return 503, {"error": "Chưa kết nối danh mục model"}
+            return self.model_catalog.save(b)
         if path.startswith(oraclemcp.PREFIX):
             return self._oracle("POST", path, b)
         if path.startswith(mysqlmcp.PREFIX):
@@ -753,6 +757,10 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
                 if not isinstance(body, dict):
                     return self._reply(400, {"error": "JSON body must be an object"})
             path, _ = self._split()
+            if path == "/api/v1/model-catalog":
+                allowed = config.env("MODEL_CATALOG_EDITOR_ORIGIN")
+                if not allowed or not origin or origin != allowed:
+                    return self._reply(403, {"error": "Không có quyền sửa cấu hình"})
             return self._reply(*app.post(path, body))
 
         def _static(self, path: str) -> None:
