@@ -43,6 +43,20 @@ const DataSource = (() => {
   }
 
   /** Detect the local API. Only attempted when the page is served over http(s). */
+  async function saveModel(config) {
+    const response = await fetch('api/v1/model-catalog', {
+      method: 'POST',
+      headers: { 'X-Internet-Monitor': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify(config),
+      signal: AbortSignal.timeout(12000),
+      redirect: 'error',
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Chưa lưu được cấu hình.');
+    }
+  }
+
   async function detect() {
     if (!/^https?:$/.test(location.protocol)) return _mode;
     try {
@@ -57,6 +71,7 @@ const DataSource = (() => {
   return {
     detect,
     fetchJSON,
+    saveModel,
     mode: () => _mode,
     usesApi: () => _mode !== 'browser-demo',
     isSimulated: () => _mode !== 'live',

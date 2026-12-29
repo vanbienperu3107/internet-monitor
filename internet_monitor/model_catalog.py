@@ -1,7 +1,8 @@
-"""Read-only view of the gateway catalog. Never proxy key endpoints or caller URLs."""
+"""Gateway model settings. Never proxy key endpoints or caller URLs."""
 import ipaddress
 import json
 from urllib import request
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
 from . import config
@@ -23,6 +24,7 @@ class ModelCatalogClient:
             raise ValueError("use HTTPS for remote gateway")
         self.url = url.rstrip("/") + "/v1/model-catalog"
         self.token = token
+        self.write_enabled = bool(config.env("MODEL_CATALOG_EDITOR_ORIGIN"))
         self.opener = opener or request.build_opener(_NoRedirect()).open
 
     @classmethod
@@ -43,11 +45,34 @@ class ModelCatalogClient:
                 raw = response.read(1048577)
             if len(raw) > 1048576:
                 raise ValueError("catalog too large")
-            models = json.loads(raw)["models"]
+            data = json.loads(raw)
+            models = data["models"]
             if not isinstance(models, list):
                 raise ValueError("invalid catalog")
-            fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready")
+            fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready",
+                      "window_limit", "configured")
             rows = [{name: row[name] for name in fields} for row in models]
-            return 200, {"models": rows}
+            return 200, {"models": rows, "editable": self.write_enabled and data.get("editable") is True}
         except (OSError, TypeError, ValueError, KeyError):
             return 502, {"error": "Không đọc được danh mục model từ gateway"}
+
+    def save(self, settings):
+        if not self.write_enabled:
+            return 403, {"error": "Chưa bật quyền sửa cấu hình"}
+        if settings.keys() != {"name", "model", "context_tokens", "enabled"}:
+            return 400, {"error": "Cấu hình không hợp lệ"}
+        req = request.Request(self.url, data=json.dumps(settings).encode(),
+                              headers={"Authorization": "Bearer " + self.token,
+                                       "Content-Type": "application/json"}, method="POST")
+        try:
+            with self.opener(req, timeout=10) as response:
+                if json.loads(response.read(4096)).get("saved") is True:
+                    return 200, {"saved": True}
+        except HTTPError as exc:
+            if exc.code in (401, 403):
+                return 403, {"error": "Không có quyền sửa cấu hình"}
+            if exc.code == 422:
+                return 422, {"error": "Kiểm tra tên model, alias và giới hạn context"}
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+        return 502, {"error": "Chưa xác nhận được kết quả lưu. Hãy làm mới danh sách."}

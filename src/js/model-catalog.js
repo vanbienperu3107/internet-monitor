@@ -1,43 +1,129 @@
 'use strict';
 
 const ModelCatalogView = (() => {
+  const el = id => document.getElementById('models-' + id);
   const number = new Intl.NumberFormat('vi-VN');
   const format = value => Number.isSafeInteger(value) && value > 0 ? number.format(value) : '—';
+  let models = [];
+  let editable = false;
+  let adding = false;
+
+  function draw() {
+    const term = el('search').value.trim().toLowerCase();
+    const matches = models.filter(item => [item.name, item.model].some(
+      value => value && value.toLowerCase().includes(term)));
+    const rows = matches.map(item => {
+      const row = document.createElement('tr');
+      const state = !item.enabled ? 'Đã tắt' : item.tokenizer_ready ? 'Ước lượng' : 'Chưa hỗ trợ';
+      for (const value of [item.name, item.model || '—', format(item.context_tokens),
+                           format(item.max_output_tokens), state]) {
+        row.insertCell().textContent = value;
+      }
+      const action = row.insertCell();
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-outline btn-sm';
+      button.textContent = item.configured ? 'Sửa' : 'Cấu hình';
+      button.disabled = !editable;
+      button.addEventListener('click', () => edit(item));
+      action.append(button);
+      return row;
+    });
+    el('body').replaceChildren(...rows);
+    el('status').textContent = rows.length ? '' : term ? 'Không tìm thấy model phù hợp.' : 'Chưa có model.';
+    el('add').disabled = !editable;
+  }
 
   async function show() {
-    const button = document.getElementById('models-refresh');
-    const status = document.getElementById('models-status');
-    const body = document.getElementById('models-body');
+    const button = el('refresh');
     if (button.disabled) return;
-    body.replaceChildren();
+    models = [];
+    editable = false;
+    el('body').replaceChildren();
+    el('add').disabled = true;
     if (DataSource.isSimulated()) {
-      status.textContent = 'Cần kết nối gateway để xem danh sách model.';
+      el('status').textContent = 'Cần kết nối gateway để xem danh sách model.';
       return;
     }
     button.disabled = true;
-    status.textContent = 'Đang tải…';
+    el('status').textContent = 'Đang tải…';
     try {
-      const { models } = await DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
-      const rows = models.map(model => {
-        const row = document.createElement('tr');
-        const state = !model.enabled ? 'Đã tắt' : model.tokenizer_ready ? 'Ước lượng' : 'Chưa hỗ trợ';
-        for (const value of [model.name, model.model || '—', format(model.context_tokens),
-                             format(model.max_output_tokens), state]) {
-          row.insertCell().textContent = value;
-        }
-        return row;
-      });
-      body.replaceChildren(...rows);
-      status.textContent = rows.length ? '' : 'CLIProxy chưa trả về model nào.';
+      const data = await DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
+      models = data.models;
+      editable = data.editable === true;
+      draw();
     } catch (error) {
-      status.textContent = error.message || 'Không tải được danh sách model.';
+      el('status').textContent = error.message || 'Không tải được danh sách model.';
     } finally {
       button.disabled = false;
     }
   }
 
+  function updateFields() {
+    const item = models.find(row => row.name === el('name').value.trim());
+    const alias = Boolean(el('target').value);
+    el('window-label').hidden = alias;
+    el('enabled-label').hidden = alias;
+    el('window').disabled = alias;
+    el('window').max = item?.window_limit || 2000000;
+    el('window').value = item?.context_tokens || '';
+    el('enabled').checked = item?.enabled !== false;
+  }
+
+  function edit(item) {
+    adding = !item || !item.configured;
+    el('title').textContent = adding ? 'Thêm cấu hình' : 'Sửa cấu hình';
+    el('name').value = item?.name || '';
+    el('name').readOnly = Boolean(item);
+    el('names').replaceChildren(...models.filter(row => !row.configured).map(row => new Option(row.name)));
+    const targets = models.filter(row => row.window_limit && !row.model);
+    el('target').replaceChildren(new Option('Dùng model này', ''),
+      ...targets.map(row => new Option(row.name, row.name)));
+    el('target').value = item?.model || '';
+    el('target').disabled = Boolean(item?.window_limit && !item?.model);
+    el('error').textContent = '';
+    updateFields();
+    el('editor').showModal();
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    const name = el('name').value.trim();
+    const target = el('target').value;
+    const item = models.find(row => row.name === name);
+    if (adding && item?.configured) {
+      el('error').textContent = 'Đã có cấu hình cho tên này. Chọn Sửa để cập nhật.';
+      return;
+    }
+    if (!target && !item?.window_limit) {
+      el('error').textContent = 'Chọn model đích cho alias hoặc chọn model đã hỗ trợ.';
+      return;
+    }
+    const data = { name, model: target || null,
+      context_tokens: target ? null : Number(el('window').value),
+      enabled: target || el('enabled').checked ? true : false };
+    el('save').disabled = true;
+    try {
+      await DataSource.saveModel(data);
+      el('editor').close();
+      el('search').value = '';
+      await show();
+      if (models.length) el('status').textContent = 'Đã lưu cấu hình.';
+    } catch (error) {
+      el('error').textContent = error.message || 'Chưa lưu được cấu hình.';
+    } finally {
+      el('save').disabled = false;
+    }
+  }
+
   function init() {
-    document.getElementById('models-refresh').addEventListener('click', show);
+    el('refresh').addEventListener('click', show);
+    el('search').addEventListener('input', draw);
+    el('add').addEventListener('click', () => edit(null));
+    el('name').addEventListener('change', updateFields);
+    el('target').addEventListener('change', updateFields);
+    el('form').addEventListener('submit', save);
+    el('cancel').addEventListener('click', () => el('editor').close());
   }
 
   return { init, show };
