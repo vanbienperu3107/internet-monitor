@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
+from . import model_catalog
 from . import __version__, ai, aissh, apikeys, apps, audit, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
@@ -151,6 +152,7 @@ class App:
         self.mysql_admin = mysql_admin if mysql_admin is not None else mysqlmcp.MysqlMcpAdmin.from_env()
         self.ssh_admin = ssh_admin if ssh_admin is not None else aissh.AiSshAdmin.from_env()
         self.vocs_admin = vocs_admin if vocs_admin is not None else vocswebtool.VocsWebtoolAdmin.from_env()
+        self.model_catalog = model_catalog.ModelCatalogClient.from_env()
         self.key_admin = key_admin if key_admin is not None else apikeys.ApiKeyAdmin.from_env()
 
     # ── helpers ─────────────────────────────────────────────────
@@ -273,6 +275,10 @@ class App:
         return self.key_admin.forward(method, path, body)
 
     def _get(self, path: str, q: dict):
+        if path == "/api/v1/model-catalog":
+            if self.demo or self.model_catalog is None:
+                return 503, {"error": "Chưa kết nối danh mục model"}
+            return self.model_catalog.read()
         if path.startswith(oraclemcp.PREFIX):
             return self._oracle("GET", path, None)
         if path.startswith(mysqlmcp.PREFIX):
