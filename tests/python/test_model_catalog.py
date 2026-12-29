@@ -12,10 +12,10 @@ class ModelCatalogTests(unittest.TestCase):
         row = {"name": "chat", "model": "gpt-5.6-terra", "context_tokens": 64000,
                "max_output_tokens": 128000, "enabled": True, "tokenizer_ready": True,
                "window_limit": 1050000, "configured": True}
-        body = json.dumps({"models": [dict(row, value="private")]}).encode()
+        body = json.dumps({"models": [dict(row, value="private")], "revision": "r"}).encode()
         opener = Mock(return_value=io.BytesIO(body))
         client = ModelCatalogClient("https://gateway.invalid/", "fixture", opener)
-        self.assertEqual(client.read(), (200, {"models": [row], "editable": False}))
+        self.assertEqual(client.read(), (200, {"models": [row], "revision": "r", "editable": False}))
         req = opener.call_args.args[0]
         self.assertEqual(req.full_url, "https://gateway.invalid/v1/model-catalog")
         self.assertEqual(req.get_method(), "GET")
@@ -38,7 +38,7 @@ class ModelCatalogTests(unittest.TestCase):
         opener = Mock(return_value=io.BytesIO(b'{"saved":true}'))
         client = ModelCatalogClient("https://gateway.invalid", "fixture", opener)
         client.write_enabled = False
-        body = {"name": "chat", "model": "gpt-5.6-terra", "context_tokens": None, "enabled": True}
+        body = {"name": "chat", "model": "gpt-5.6-terra", "context_tokens": None, "enabled": True, "revision": "r"}
         self.assertEqual(client.save(body)[0], 403)
         client.write_enabled = True
         self.assertEqual(client.save({**body, "url": "other"})[0], 400)

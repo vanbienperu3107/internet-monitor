@@ -6,6 +6,7 @@ const ModelCatalogView = (() => {
   const format = value => Number.isSafeInteger(value) && value > 0 ? number.format(value) : '—';
   let models = [];
   let editable = false;
+  let revision = null;
   let adding = false;
 
   function draw() {
@@ -53,7 +54,8 @@ const ModelCatalogView = (() => {
     try {
       const data = await DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
       models = data.models;
-      editable = data.editable === true;
+      revision = data.revision;
+      editable = data.editable === true && typeof revision === 'string';
       draw();
     } catch (error) {
       if (error.status === 503) {
@@ -114,7 +116,7 @@ const ModelCatalogView = (() => {
       el('error').textContent = 'Chọn model đích cho alias hoặc chọn model đã hỗ trợ.';
       return;
     }
-    const data = { name, model: target || null,
+    const data = { name, revision, model: target || null,
       context_tokens: target ? null : Number(el('window').value),
       enabled: target || el('enabled').checked ? true : false };
     el('save').disabled = true;
