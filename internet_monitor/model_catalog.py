@@ -98,6 +98,9 @@ class ModelCatalogClient:
             fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready",
                       "window_limit", "configured")
             rows = [{name: row[name] for name in fields} for row in models]
+            for row, source in zip(rows, models):
+                if source.get("count_method") in ("auto", "utf8"):
+                    row["count_method"] = source["count_method"]
             return 200, {"models": rows, "revision": data["revision"], "editable": self.write_enabled and data.get("editable") is True}
         except (OSError, TypeError, ValueError, KeyError):
             return 502, {"error": "Không đọc được danh mục model từ gateway"}
@@ -105,7 +108,9 @@ class ModelCatalogClient:
     def save(self, settings):
         if not self.write_enabled:
             return 403, {"error": "Chưa bật quyền sửa cấu hình"}
-        if settings.keys() != {"name", "model", "context_tokens", "enabled", "revision"}:
+        if settings.keys() - {"count_method"} != {"name", "model", "context_tokens", "enabled", "revision"}:
+            return 400, {"error": "Cấu hình không hợp lệ"}
+        if settings.get("count_method", "auto") not in ("auto", "utf8"):
             return 400, {"error": "Cấu hình không hợp lệ"}
         req = request.Request(self.url, data=json.dumps(settings).encode(),
                               headers={"Authorization": "Bearer " + self.token,

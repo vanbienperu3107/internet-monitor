@@ -16,8 +16,9 @@ const ModelCatalogView = (() => {
   function counterStatus(item) {
     if (item.reference) return 'Tham khảo';
     if (!item.enabled) return 'Đã tắt';
+    if (item.count_method === 'utf8' && item.tokenizer_ready) return 'Ước lượng UTF-8';
     if (item.tokenizer_ready) return 'Ước lượng';
-    if (item.window_limit) return 'Chưa có bộ đếm';
+    if (item.context_tokens) return 'Chưa có bộ đếm';
     if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
       return 'Cần ánh xạ';
     }
@@ -38,7 +39,7 @@ const ModelCatalogView = (() => {
     const rows = matches.slice(start, start + pageSize).map(item => {
       const row = document.createElement('tr');
       const state = counterStatus(item);
-      for (const value of [item.name, item.model || '—', format(item.context_tokens),
+      for (const value of [item.name, item.model || '—', format(item.context_tokens) + (item.context_tokens && !item.window_limit ? " (nhập tay)" : ""),
                            format(item.max_output_tokens), state]) {
         row.insertCell().textContent = value;
       }
@@ -108,13 +109,24 @@ const ModelCatalogView = (() => {
 
   function updateFields() {
     const item = models.find(row => row.name === el('name').value.trim());
-    const alias = Boolean(el('target').value);
+    const target = el('target');
+    const locked = Boolean(item && !item.model && (item.window_limit || item.configured));
+    const selected = target.value;
+    const targets = models.filter(row => row.context_tokens && !row.model && row !== item);
+    target.replaceChildren(new Option('Nhập giới hạn cho model này', ''),
+      ...targets.map(row => new Option(row.name, row.name)));
+    target.disabled = locked;
+    target.value = locked ? '' : selected;
+    if (target.selectedIndex === -1) target.value = '';
+    const alias = Boolean(target.value);
     el('window-label').hidden = alias;
-    el('enabled-label').hidden = alias;
+    el('method-label').hidden = alias;
+    el('method').value = item?.enabled === false ? 'off' : item?.count_method || 'auto';
     el('window').disabled = alias;
     el('window').max = item?.window_limit || 2000000;
-    el('window').value = item?.context_tokens || '';
-    el('enabled').checked = item?.enabled !== false;
+    el('window').value = item?.model ? '' : item?.context_tokens || '';
+    el('window').placeholder = '1 – ' + format(Number(el('window').max));
+
   }
 
   function edit(item) {
@@ -123,11 +135,7 @@ const ModelCatalogView = (() => {
     el('name').value = item?.name || '';
     el('name').readOnly = Boolean(item);
     el('names').replaceChildren(...models.filter(row => !row.configured).map(row => new Option(row.name)));
-    const targets = models.filter(row => row.window_limit && !row.model);
-    el('target').replaceChildren(new Option('Dùng model này', ''),
-      ...targets.map(row => new Option(row.name, row.name)));
-    el('target').value = item?.model || '';
-    el('target').disabled = Boolean(item?.window_limit && !item?.model);
+    el('target').replaceChildren(new Option('', item?.model || ''));
     el('error').textContent = '';
     updateFields();
     el('editor').showModal();
@@ -142,13 +150,14 @@ const ModelCatalogView = (() => {
       el('error').textContent = 'Đã có cấu hình cho tên này. Chọn Sửa để cập nhật.';
       return;
     }
-    if (!target && !item?.window_limit) {
-      el('error').textContent = 'Chọn model đích cho alias hoặc chọn model đã hỗ trợ.';
+    if (!item) {
+      el('error').textContent = 'Chọn tên có trong danh sách CLIProxy.';
       return;
     }
     const data = { name, revision, model: target || null,
       context_tokens: target ? null : Number(el('window').value),
-      enabled: target || el('enabled').checked ? true : false };
+      enabled: Boolean(target) || el('method').value !== 'off',
+      count_method: !target && el('method').value === 'utf8' ? 'utf8' : 'auto' };
     el('save').disabled = true;
     try {
       await DataSource.saveModel(data);
@@ -164,6 +173,15 @@ const ModelCatalogView = (() => {
   }
 
   function init() {
+    const method = document.createElement('label');
+    method.id = 'models-method-label';
+    method.innerHTML = `Cách đếm token
+      <select class="input-sm" id="models-method">
+        <option value="auto">Tự động theo model</option>
+        <option value="utf8">Ước lượng UTF-8 (2 byte/token)</option>
+        <option value="off">Tắt đếm</option>
+      </select>`;
+    el('enabled-label').replaceWith(method);
     el('refresh').addEventListener('click', show);
     const pager = document.createElement('nav');
     pager.id = 'models-pager';
@@ -179,7 +197,10 @@ const ModelCatalogView = (() => {
     el('next').addEventListener('click', () => { page += 1; draw(); });
     el('search').addEventListener('input', () => { page = 1; draw(); });
     el('add').addEventListener('click', () => edit(null));
-    el('name').addEventListener('change', updateFields);
+    el('name').addEventListener('change', () => {
+      el('target').value = '';
+      updateFields();
+    });
     el('target').addEventListener('change', updateFields);
     el('form').addEventListener('submit', save);
     el('cancel').addEventListener('click', () => el('editor').close());
