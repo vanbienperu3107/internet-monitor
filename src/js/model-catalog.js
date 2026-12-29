@@ -17,7 +17,7 @@ const ModelCatalogView = (() => {
     if (item.reference) return 'Tham khảo';
     if (!item.enabled) return 'Đã tắt';
     if (item.tokenizer_ready) return 'Ước lượng';
-    if (item.window_limit) return 'Chưa có bộ đếm';
+    if (item.context_tokens) return 'Chưa có bộ đếm';
     if (item.name.includes('/') && models.some(row => row.name === item.name.split('/').pop())) {
       return 'Cần ánh xạ';
     }
@@ -38,7 +38,7 @@ const ModelCatalogView = (() => {
     const rows = matches.slice(start, start + pageSize).map(item => {
       const row = document.createElement('tr');
       const state = counterStatus(item);
-      for (const value of [item.name, item.model || '—', format(item.context_tokens),
+      for (const value of [item.name, item.model || '—', format(item.context_tokens) + (item.context_tokens && !item.window_limit ? " (nhập tay)" : ""),
                            format(item.max_output_tokens), state]) {
         row.insertCell().textContent = value;
       }
@@ -108,12 +108,23 @@ const ModelCatalogView = (() => {
 
   function updateFields() {
     const item = models.find(row => row.name === el('name').value.trim());
-    const alias = Boolean(el('target').value);
+    const target = el('target');
+    const locked = Boolean(item && !item.model && (item.window_limit || item.configured));
+    const selected = target.value;
+    const targets = models.filter(row => row.context_tokens && !row.model && row !== item);
+    target.replaceChildren(new Option('Nhập giới hạn cho model này', ''),
+      ...targets.map(row => new Option(row.name, row.name)));
+    target.disabled = locked;
+    target.value = locked ? '' : selected;
+    if (target.selectedIndex === -1) target.value = '';
+    const alias = Boolean(target.value);
     el('window-label').hidden = alias;
     el('enabled-label').hidden = alias;
     el('window').disabled = alias;
     el('window').max = item?.window_limit || 2000000;
-    el('window').value = item?.context_tokens || '';
+    el('window').value = item?.model ? '' : item?.context_tokens || '';
+    el('window').placeholder = '1 – ' + format(Number(el('window').max));
+    el('enabled-label').lastChild.textContent = ' Bật model';
     el('enabled').checked = item?.enabled !== false;
   }
 
@@ -123,11 +134,7 @@ const ModelCatalogView = (() => {
     el('name').value = item?.name || '';
     el('name').readOnly = Boolean(item);
     el('names').replaceChildren(...models.filter(row => !row.configured).map(row => new Option(row.name)));
-    const targets = models.filter(row => row.window_limit && !row.model);
-    el('target').replaceChildren(new Option('Dùng model này', ''),
-      ...targets.map(row => new Option(row.name, row.name)));
-    el('target').value = item?.model || '';
-    el('target').disabled = Boolean(item?.window_limit && !item?.model);
+    el('target').replaceChildren(new Option('', item?.model || ''));
     el('error').textContent = '';
     updateFields();
     el('editor').showModal();
@@ -142,8 +149,8 @@ const ModelCatalogView = (() => {
       el('error').textContent = 'Đã có cấu hình cho tên này. Chọn Sửa để cập nhật.';
       return;
     }
-    if (!target && !item?.window_limit) {
-      el('error').textContent = 'Chọn model đích cho alias hoặc chọn model đã hỗ trợ.';
+    if (!item) {
+      el('error').textContent = 'Chọn tên có trong danh sách CLIProxy.';
       return;
     }
     const data = { name, revision, model: target || null,
@@ -179,7 +186,10 @@ const ModelCatalogView = (() => {
     el('next').addEventListener('click', () => { page += 1; draw(); });
     el('search').addEventListener('input', () => { page = 1; draw(); });
     el('add').addEventListener('click', () => edit(null));
-    el('name').addEventListener('change', updateFields);
+    el('name').addEventListener('change', () => {
+      el('target').value = '';
+      updateFields();
+    });
     el('target').addEventListener('change', updateFields);
     el('form').addEventListener('submit', save);
     el('cancel').addEventListener('click', () => el('editor').close());
