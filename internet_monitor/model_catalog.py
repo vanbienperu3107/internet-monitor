@@ -1,6 +1,7 @@
 """Gateway model settings. Never proxy key endpoints or caller URLs."""
 import ipaddress
 import json
+from pathlib import Path
 from urllib import request
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -11,6 +12,33 @@ from . import config
 class _NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+class CatalogSnapshot:
+    """Read-only, timestamped export from the authenticated catalog service."""
+
+    def __init__(self, path):
+        self.path = path
+
+    def read(self):
+        try:
+            with self.path.open("rb") as handle:
+                raw = handle.read(1048577)
+            if len(raw) > 1048576:
+                raise ValueError("oversized snapshot")
+            data = json.loads(raw)
+            rows = data["models"]
+            if not isinstance(rows, list) or len(rows) > 512 or not isinstance(data["snapshot_at"], str):
+                raise ValueError("invalid snapshot")
+            fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled",
+                      "tokenizer_ready", "window_limit", "configured")
+            return 200, {"snapshot_at": data["snapshot_at"], "editable": False,
+                         "models": [{k: row[k] for k in fields} for row in rows]}
+        except (OSError, ValueError, KeyError, TypeError):
+            return 503, {"error": "Không đọc được bản chụp danh mục model"}
+
+    def save(self, settings):
+        return 403, {"error": "Bản chụp chỉ cho phép xem"}
 
 
 class ModelCatalogClient:
@@ -31,6 +59,9 @@ class ModelCatalogClient:
     def from_env(cls):
         url = config.env("MODEL_CATALOG_URL")
         token = config.env("MODEL_CATALOG_TOKEN")
+        if not url and not token:
+            path = Path("/etc/internet-monitor/model-catalog-snapshot.json")
+            return CatalogSnapshot(path) if path.is_file() else None
         if not url or not token:
             return None
         try:

@@ -7,6 +7,7 @@ const ModelCatalogView = (() => {
   let models = [];
   let editable = false;
   let revision = null;
+  let snapshot = null;
   let adding = false;
 
   function draw() {
@@ -35,6 +36,10 @@ const ModelCatalogView = (() => {
     el('status').textContent = models.some(item => item.reference)
       ? 'Chưa kết nối gateway. Bảng chỉ hiển thị giới hạn công bố, chưa xác nhận model trên CLIProxy.'
       : rows.length ? '' : empty;
+    if (snapshot) {
+      const time = new Date(snapshot).toLocaleString('vi-VN');
+      el('status').textContent = 'Bản chụp chỉ đọc · ' + time + ' · ' + matches.length + '/' + models.length + ' model';
+    }
     el('add').disabled = !editable;
   }
 
@@ -42,6 +47,7 @@ const ModelCatalogView = (() => {
     const button = el('refresh');
     if (button.disabled) return;
     models = [];
+    snapshot = null;
     editable = false;
     el('body').replaceChildren();
     el('add').disabled = true;
@@ -54,8 +60,9 @@ const ModelCatalogView = (() => {
     try {
       const data = await DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
       models = data.models;
+      snapshot = data.snapshot_at || null;
       revision = data.revision;
-      editable = data.editable === true && typeof revision === 'string';
+      editable = !snapshot && data.editable === true && typeof revision === 'string';
       draw();
     } catch (error) {
       if (error.status === 503) {
