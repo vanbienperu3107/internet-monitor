@@ -30,7 +30,7 @@ from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
 from . import model_catalog
-from . import __version__, ai, aissh, apikeys, apps, audit, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wifimgr
+from . import __version__, ai, aissh, apikeys, apps, audit, bridgerules, channels, config, devices, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -113,7 +113,8 @@ class App:
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
-                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None, key_admin=None) -> None:
+                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None, key_admin=None,
+                 bridge_admin=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
@@ -154,6 +155,7 @@ class App:
         self.vocs_admin = vocs_admin if vocs_admin is not None else vocswebtool.VocsWebtoolAdmin.from_env()
         self.model_catalog = model_catalog.ModelCatalogClient.from_env()
         self.key_admin = key_admin if key_admin is not None else apikeys.ApiKeyAdmin.from_env()
+        self.bridge_admin = bridge_admin if bridge_admin is not None else bridgerules.BridgeRulesAdmin.from_env()
 
     # ── helpers ─────────────────────────────────────────────────
     def _wifi(self) -> ProviderResult:
@@ -274,6 +276,13 @@ class App:
             return 503, {"error": "API key admin is not configured (INTERNET_MONITOR_API_KEYS_URL)"}
         return self.key_admin.forward(method, path, body)
 
+    def _bridge(self, method: str, path: str, body: Optional[dict]):
+        if self.demo:
+            return 400, {"error": "Bridge Rules is disabled in demo mode"}
+        if self.bridge_admin is None:
+            return 503, {"error": "Bridge Rules is not configured (INTERNET_MONITOR_BRIDGE_RULES_URL)"}
+        return self.bridge_admin.forward(method, path, body)
+
     def _get(self, path: str, q: dict):
         if path == "/api/v1/model-catalog":
             if self.demo or self.model_catalog is None:
@@ -289,6 +298,8 @@ class App:
             return self._ssh("GET", path, None)
         if path.startswith(apikeys.PREFIX):
             return self._keys("GET", path, None)
+        if path.startswith(bridgerules.PREFIX):
+            return self._bridge("GET", path, None)
         if path == "/api/v1/status":
             return 200, {
                 "timestamp": utc_now(), "version": __version__, "platform": platform.system(),
@@ -469,6 +480,8 @@ class App:
             return self._ssh("POST", path, b)
         if path.startswith(apikeys.PREFIX):
             return self._keys("POST", path, b)
+        if path.startswith(bridgerules.PREFIX):
+            return self._bridge("POST", path, b)
         if path == "/api/v1/wifi/scan":
             if self.demo:
                 return 400, {"error": "Wi-Fi scan is disabled in demo mode"}

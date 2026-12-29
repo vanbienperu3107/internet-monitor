@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   VocsWebtoolView.init();
   AiSshView.init();
   ApiKeysView.init();
+  BridgeRulesView.init();
   ModelCatalogView.init();
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
@@ -157,6 +158,7 @@ function navigateTo(section) {
   if (section === 'vocswebtool') VocsWebtoolView.show();
   if (section === 'aissh') AiSshView.show();
   if (section === 'apikeys') ApiKeysView.show();
+  if (section === 'bridgerules') BridgeRulesView.show();
   if (section === 'models') ModelCatalogView.show();
 }
 
