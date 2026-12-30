@@ -48,32 +48,40 @@ const ModelCatalogView = (() => {
       const signature = JSON.stringify([editable, state, item]);
       const old = existing.get(item.name);
       if (old?.dataset.signature === signature) return old;
-      const row = document.createElement('tr');
+      const row = old || document.createElement('tr');
       row.dataset.name = item.name;
       row.dataset.signature = signature;
-      const name = row.insertCell();
-      if (editable) {
+      const openEditor = () => edit(models.find(model => model.name === row.dataset.name));
+      while (row.cells.length < 6) row.insertCell();
+      const name = row.cells[0];
+      if (editable && !name.firstElementChild) {
         const link = document.createElement('button');
         link.type = 'button';
         link.className = 'model-name';
         link.textContent = item.name;
-        link.addEventListener('click', () => edit(item));
-        name.append(link);
-      } else {
+        link.addEventListener('click', openEditor);
+        name.replaceChildren(link);
+      } else if (!editable) {
         name.textContent = item.name;
       }
-      for (const value of [item.model || '—', format(item.context_tokens) + (item.context_tokens && !item.window_limit ? " (nhập tay)" : ""),
-                           format(item.max_output_tokens), state]) {
-        row.insertCell().textContent = value;
+      const values = [item.model || '—',
+        format(item.context_tokens) + (item.context_tokens && !item.window_limit ? ' (nhập tay)' : ''),
+        format(item.max_output_tokens), state];
+      values.forEach((value, index) => {
+        const cell = row.cells[index + 1];
+        if (cell.textContent !== value) cell.textContent = value;
+      });
+      let button = row.cells[5].firstElementChild;
+      if (!button) {
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-outline btn-sm';
+        button.addEventListener('click', openEditor);
+        row.cells[5].append(button);
       }
-      const action = row.insertCell();
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn btn-outline btn-sm';
-      button.textContent = item.configured ? 'Sửa' : 'Cấu hình';
+      const label = item.configured ? 'Sửa' : 'Cấu hình';
+      if (button.textContent !== label) button.textContent = label;
       button.disabled = !editable;
-      button.addEventListener('click', () => edit(item));
-      action.append(button);
       return row;
     });
     const retained = new Set(rows);
