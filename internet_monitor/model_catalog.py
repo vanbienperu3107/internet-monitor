@@ -16,6 +16,19 @@ class _NoRedirect(request.HTTPRedirectHandler):
         return None
 
 
+def _public_rows(models):
+    fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready",
+              "window_limit", "configured")
+    rows = [{name: row[name] for name in fields} for row in models]
+    for row, source in zip(rows, models):
+        if source.get("count_method") in ("auto", "utf8", "openai", "qwen", "anthropic"):
+            row["count_method"] = source["count_method"]
+        if isinstance(source.get("count_options"), list):
+            row["count_options"] = [method for method in source["count_options"]
+                                    if method in ("openai", "qwen", "anthropic", "utf8", "off")]
+    return rows
+
+
 class CatalogSnapshot:
     """Read-only, timestamped export from the authenticated catalog service."""
 
@@ -95,15 +108,7 @@ class ModelCatalogClient:
             models = data["models"]
             if not isinstance(models, list):
                 raise ValueError("invalid catalog")
-            fields = ("name", "model", "context_tokens", "max_output_tokens", "enabled", "tokenizer_ready",
-                      "window_limit", "configured")
-            rows = [{name: row[name] for name in fields} for row in models]
-            for row, source in zip(rows, models):
-                if source.get("count_method") in ("auto", "utf8", "openai", "qwen", "anthropic"):
-                    row["count_method"] = source["count_method"]
-                if isinstance(source.get("count_options"), list):
-                    row["count_options"] = [method for method in source["count_options"]
-                                            if method in ("openai", "qwen", "anthropic", "utf8", "off")]
+            rows = _public_rows(models)
             return 200, {"models": rows, "revision": data["revision"], "editable": self.write_enabled and data.get("editable") is True}
         except (OSError, TypeError, ValueError, KeyError):
             return 502, {"error": "Không đọc được danh mục model từ gateway"}
@@ -117,11 +122,19 @@ class ModelCatalogClient:
             return 400, {"error": "Cấu hình không hợp lệ"}
         req = request.Request(self.url, data=json.dumps(settings).encode(),
                               headers={"Authorization": "Bearer " + self.token,
-                                       "Content-Type": "application/json"}, method="POST")
+                                       "Content-Type": "application/json", "Prefer": "return=changes"}, method="POST")
         try:
             with self.opener(req, timeout=10) as response:
-                if json.loads(response.read(4096)).get("saved") is True:
-                    return 200, {"saved": True}
+                raw = response.read(1048577)
+                if len(raw) > 1048576:
+                    raise ValueError("oversized save receipt")
+                receipt = json.loads(raw)
+                if receipt.get("saved") is True:
+                    result = {"saved": True}
+                    if isinstance(receipt.get("changed"), list) and isinstance(receipt.get("removed"), list):
+                        result.update(changed=_public_rows(receipt["changed"]), removed=receipt["removed"],
+                                      revision=receipt["revision"])
+                    return 200, result
         except HTTPError as exc:
             if exc.code in (401, 403):
                 return 403, {"error": "Không có quyền sửa cấu hình"}
@@ -129,6 +142,6 @@ class ModelCatalogClient:
                 return 409, {"error": "Cấu hình đã thay đổi. Hãy tải lại trước khi lưu."}
             if exc.code == 422:
                 return 422, {"error": "Kiểm tra tên model, alias và giới hạn context"}
-        except (OSError, ValueError, TypeError, AttributeError):
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
             pass
         return 502, {"error": "Chưa xác nhận được kết quả lưu. Hãy làm mới danh sách."}
