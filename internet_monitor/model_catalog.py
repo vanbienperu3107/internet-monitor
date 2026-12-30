@@ -119,6 +119,15 @@ class ModelCatalogClient:
     def save(self, settings):
         if not self.write_enabled:
             return 403, {"error": "Chưa bật quyền sửa cấu hình"}
+        if settings.keys() == {"ask_model"}:
+            req = request.Request(self.url, data=json.dumps(settings).encode(),
+                                  headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"})
+            try:
+                with self.opener(req, timeout=52) as response:
+                    data = json.loads(response.read(16385))
+                return 200, {k: data[k] for k in ("answer", "context_tokens", "max_output_tokens")}
+            except (OSError, ValueError, TypeError, KeyError):
+                return 502, {"error": "AI chưa trả lời được. Hãy thử lại."}
         if settings.keys() - {"count_method", "max_output_tokens"} != {"name", "model", "context_tokens", "enabled", "revision"}:
             return 400, {"error": "Cấu hình không hợp lệ"}
         if settings.get("count_method", "auto") not in ("auto", "utf8", "openai", "qwen", "anthropic"):
