@@ -31,6 +31,7 @@ from urllib.parse import parse_qs, unquote
 
 from . import __version__, ai, apps, audit, channels, config, devices, metrics, netinfo, standards, survey
 from .traffic import InterfaceSampler
+from . import model_catalog
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
 from .history import History
@@ -113,6 +114,7 @@ class App:
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None) -> None:
         self.demo = demo
+        self.model_catalog = model_catalog.ModelCatalogClient.from_env()
         self.cfg = cfg or config.load()
         self.provider = provider or get_provider(demo=demo)
         self.route_fn = route_fn or netinfo.default_route
@@ -226,6 +228,10 @@ class App:
             return 400, {"error": str(exc)}
 
     def _get(self, path: str, q: dict):
+        if path == "/api/v1/model-catalog":
+            if self.demo or self.model_catalog is None:
+                return 503, {"error": "Chưa kết nối danh mục model"}
+            return self.model_catalog.read()
         if path == "/api/v1/status":
             return 200, {
                 "timestamp": utc_now(), "version": __version__, "platform": platform.system(),
@@ -371,6 +377,10 @@ class App:
             lock.release()
 
     def _post(self, path: str, b: dict):
+        if path == "/api/v1/model-catalog":
+            if self.demo or self.model_catalog is None:
+                return 503, {"error": "Chưa kết nối danh mục model"}
+            return self.model_catalog.save(b)
         if path == "/api/v1/diagnostics":
             if self.demo:
                 return 400, {"error": "diagnostics always use real measurements and are disabled in demo mode"}
@@ -581,7 +591,13 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
             if self.headers.get(API_HEADER) != "1":
                 return self._reply(403, {"error": f"missing {API_HEADER} header"})
             origin = self.headers.get("Origin")
-            if origin and not allow_remote:
+            path, _ = self._split()
+            catalog_post = path == "/api/v1/model-catalog"
+            if catalog_post:
+                allowed = config.env("MODEL_CATALOG_EDITOR_ORIGIN")
+                if not allowed or not origin or origin != allowed:
+                    return self._reply(403, {"error": "Không có quyền sửa cấu hình"})
+            elif origin and not allow_remote:
                 host = origin.split("://", 1)[-1].rsplit(":", 1)[0]
                 if not is_loopback(host):
                     return self._reply(403, {"error": "cross-origin request refused"})
@@ -597,7 +613,6 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
                     return self._reply(400, {"error": "invalid JSON"})
                 if not isinstance(body, dict):
                     return self._reply(400, {"error": "JSON body must be an object"})
-            path, _ = self._split()
             return self._reply(*app.post(path, body))
 
         def _static(self, path: str) -> None:

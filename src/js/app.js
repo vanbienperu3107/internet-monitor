@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   await LiveFeatures.init();
   TrafficView.init();
   SecurityView.init();
+  ModelCatalogView.init();
   const hash = location.hash.replace('#', '');
   if (hash) navigateTo(hash); // after detection, so sections load from the right data source
   if (DataSource.mode() === 'live') { // fill the channel map from the OS scan list without a click
@@ -139,6 +140,7 @@ function navigateTo(section) {
     else Logger.renderAlerts();
   }
   if (section === 'speedtest') ChartManager.initSpeedHistoryChart(SpeedTest.getResults());
+  if (section === 'models') ModelCatalogView.show();
   if (section === 'apps') TrafficView.show();
   if (section === 'security') SecurityView.show();
 }
