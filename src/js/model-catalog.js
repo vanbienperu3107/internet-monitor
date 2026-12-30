@@ -205,6 +205,24 @@ const ModelCatalogView = (() => {
     el('window').max = item?.window_limit || 2000000;
     el('window').value = item?.model ? '' : item?.context_tokens || '';
     el('window').placeholder = '1 – ' + format(Number(el('window').max));
+    el('output').dataset.manual = item?.output_override != null ? '1' : '';
+    el('output').value = item?.output_override ?? '';
+    updateOutput();
+  }
+
+  function updateOutput() {
+    const alias = el('alias').checked;
+    const item = models.find(row => row.name === (alias ? el('target').value : el('name').value.trim()));
+    const input = el('output');
+    input.readOnly = alias;
+    const windowSize = Number(el('window').value) || Number(el('window').max);
+    const ceiling = Math.min(windowSize || 2000000, item?.provider_max_output_tokens || 2000000);
+    input.max = alias ? 2000000 : ceiling;
+    if (alias) input.value = item?.max_output_tokens ?? '';
+    else if (!input.dataset.manual) {
+      input.value = item?.provider_max_output_tokens ? ceiling : '';
+    }
+    input.placeholder = item?.provider_max_output_tokens ? 'Dùng giới hạn mặc định' : 'Chưa có thông tin';
   }
 
   function toggleAlias() {
@@ -217,6 +235,7 @@ const ModelCatalogView = (() => {
     el('window').disabled = alias;
     el('method-label').hidden = alias;
     el('method').disabled = alias;
+    updateOutput();
     el('error').textContent = '';
   }
 
@@ -251,6 +270,10 @@ const ModelCatalogView = (() => {
       enabled: Boolean(target) || el('method').value !== 'off',
       count_method: !target && ['openai', 'utf8', 'anthropic', 'qwen'].includes(el('method').value)
         ? el('method').value : 'auto' };
+    if (!target) {
+      const output = el('output');
+      data.max_output_tokens = output.dataset.manual && output.value ? Number(output.value) : null;
+    }
     el('save').disabled = true;
     try {
       const receipt = await DataSource.saveModel(data);
@@ -303,7 +326,15 @@ const ModelCatalogView = (() => {
     el('search').addEventListener('input', () => { page = 1; draw(); });
     el('add').addEventListener('click', () => edit(null));
     el('name').addEventListener('change', updateFields);
-    el('alias').addEventListener('change', toggleAlias);
+    el('alias').addEventListener('change', () => {
+      const item = models.find(row => row.name === el('name').value.trim());
+      el('output').dataset.manual = item?.output_override != null ? '1' : '';
+      el('output').value = item?.output_override ?? '';
+      toggleAlias();
+    });
+    el('target').addEventListener('change', updateOutput);
+    el('window').addEventListener('input', updateOutput);
+    el('output').addEventListener('input', () => { el('output').dataset.manual = '1'; });
     el('form').addEventListener('submit', save);
     el('cancel').addEventListener('click', () => el('editor').close());
   }
