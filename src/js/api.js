@@ -55,6 +55,7 @@ const DataSource = (() => {
       const error = await response.json().catch(() => ({}));
       throw new Error(error.error || 'Chưa lưu được cấu hình.');
     }
+    return response.json();
   }
 
   async function detect() {
