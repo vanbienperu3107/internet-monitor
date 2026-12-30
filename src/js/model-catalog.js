@@ -9,6 +9,8 @@ const ModelCatalogView = (() => {
   let revision = null;
   let snapshot = null;
   let adding = false;
+  let generation = 0;
+  let polling = false;
 
   const pageSize = 20;
   let page = 1;
@@ -39,9 +41,16 @@ const ModelCatalogView = (() => {
     el('prev').disabled = page === 1;
     el('next').disabled = page === pages;
     el('range').textContent = `${start + 1}–${Math.min(start + pageSize, matches.length)} / ${matches.length}`;
+    const body = el('body');
+    const existing = new Map(Array.from(body.rows, row => [row.dataset.name, row]));
     const rows = matches.slice(start, start + pageSize).map(item => {
-      const row = document.createElement('tr');
       const state = counterStatus(item);
+      const signature = JSON.stringify([editable, state, item]);
+      const old = existing.get(item.name);
+      if (old?.dataset.signature === signature) return old;
+      const row = document.createElement('tr');
+      row.dataset.name = item.name;
+      row.dataset.signature = signature;
       const name = row.insertCell();
       if (editable) {
         const link = document.createElement('button');
@@ -67,11 +76,15 @@ const ModelCatalogView = (() => {
       action.append(button);
       return row;
     });
-    el('body').replaceChildren(...rows);
+    const retained = new Set(rows);
+    for (const row of existing.values()) if (!retained.has(row)) row.remove();
+    rows.forEach((row, index) => {
+      if (body.rows[index] !== row) body.insertBefore(row, body.rows[index] || null);
+    });
     const empty = term ? 'Không tìm thấy model phù hợp.' : 'Chưa có model.';
     el('status').textContent = models.some(item => item.reference)
       ? 'Chưa kết nối gateway. Bảng chỉ hiển thị giới hạn công bố, chưa xác nhận model trên CLIProxy.'
-      : rows.length ? '' : empty;
+      : rows.length ? (term ? matches.length + '/' + models.length : models.length) + ' model' : empty;
     if (snapshot) {
       const time = new Date(snapshot).toLocaleString('vi-VN');
       el('status').textContent = 'Bản chụp chỉ đọc · ' + time + ' · ' + matches.length + '/' + models.length + ' model';
@@ -79,9 +92,43 @@ const ModelCatalogView = (() => {
     el('add').disabled = !editable;
   }
 
+  const fetchCatalog = () => DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
+
+  function applyCatalog(data) {
+    models = data.models;
+    snapshot = data.snapshot_at || null;
+    revision = data.revision;
+    editable = !snapshot && data.editable === true && typeof revision === 'string';
+    draw();
+  }
+
+  function canPoll() {
+    return !document.hidden && document.getElementById('section-models')?.getClientRects().length
+      && !el('save').disabled && !el('editor').open && !el('refresh').disabled && !DataSource.isSimulated();
+  }
+
+  async function syncVisible() {
+    if (polling || !canPoll()) return;
+    const version = generation;
+    polling = true;
+    try {
+      const data = await fetchCatalog();
+      if (version === generation && canPoll()) applyCatalog(data);
+    } catch {
+      if (version === generation && canPoll()) {
+        editable = false;
+        draw();
+        el('status').textContent = 'Chưa đồng bộ được. Đang hiển thị danh sách lần tải trước.';
+      }
+    } finally {
+      polling = false;
+    }
+  }
+
   async function show() {
     const button = el('refresh');
     if (button.disabled) return;
+    generation += 1;
     page = 1;
     el('pager').hidden = true;
     models = [];
@@ -96,12 +143,7 @@ const ModelCatalogView = (() => {
     button.disabled = true;
     el('status').textContent = 'Đang tải…';
     try {
-      const data = await DataSource.fetchJSON('api/v1/model-catalog', { timeout: 12000 });
-      models = data.models;
-      snapshot = data.snapshot_at || null;
-      revision = data.revision;
-      editable = !snapshot && data.editable === true && typeof revision === 'string';
-      draw();
+      applyCatalog(await fetchCatalog());
     } catch (error) {
       if (error.status === 503) {
         // Only published limits are available without a configured gateway.
@@ -171,6 +213,7 @@ const ModelCatalogView = (() => {
   }
 
   function edit(item) {
+    generation += 1;
     adding = !item || !item.configured;
     el('title').textContent = adding ? 'Thêm cấu hình' : 'Sửa cấu hình';
     el('name').value = item?.name || '';
@@ -202,11 +245,21 @@ const ModelCatalogView = (() => {
         ? el('method').value : 'auto' };
     el('save').disabled = true;
     try {
-      await DataSource.saveModel(data);
+      const receipt = await DataSource.saveModel(data);
       el('editor').close();
-      el('search').value = '';
-      await show();
-      if (models.length) el('status').textContent = 'Đã lưu cấu hình.';
+      if (Array.isArray(receipt?.changed) && Array.isArray(receipt.removed) && receipt.revision) {
+        const next = new Map(models.map(row => [row.name, row]));
+        for (const key of receipt.removed) next.delete(key);
+        for (const row of receipt.changed) next.set(row.name, row);
+        models = Array.from(next.values()).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+        revision = receipt.revision;
+        draw();
+        el('status').textContent += ' · Đã lưu cấu hình.';
+      } else {
+        editable = false;
+        draw();
+        el('status').textContent = 'Đã lưu. Đang chờ đồng bộ danh sách.';
+      }
     } catch (error) {
       el('error').textContent = error.message || 'Chưa lưu được cấu hình.';
     } finally {
@@ -225,6 +278,8 @@ const ModelCatalogView = (() => {
       <select class="input-sm" id="models-method" required></select>`;
     el('enabled-label').replaceWith(method);
     el('refresh').addEventListener('click', show);
+    window.setInterval(syncVisible, 30000);
+    document.addEventListener('visibilitychange', syncVisible);
     const pager = document.createElement('nav');
     pager.id = 'models-pager';
     pager.hidden = true;
