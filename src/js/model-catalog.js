@@ -171,7 +171,53 @@ const ModelCatalogView = (() => {
     }
   }
 
+  let question = 0;
+  function resetAnswer() {
+    question += 1;
+    el('ask').disabled = false;
+    el('answer').hidden = true;
+    el('answer').textContent = '';
+  }
+
+  async function askAI() {
+    const name = el('name').value.trim();
+    const message = el('answer');
+    message.hidden = false;
+    if (!models.some(row => row.name === name)) {
+      message.textContent = 'Chọn model có trong danh sách trước khi hỏi AI.';
+      return;
+    }
+    const id = ++question;
+    el('ask').disabled = true;
+    message.textContent = 'AI đang tra thông tin model…';
+    try {
+      const response = await fetch('api/v1/model-catalog', {
+        method: 'POST', headers: {'X-Internet-Monitor': '1', 'Content-Type': 'application/json'},
+        body: JSON.stringify({ask_model: name}), signal: AbortSignal.timeout(58000), redirect: 'error'
+      });
+      const data = await response.json();
+      if (id !== question || name !== el('name').value.trim() || !el('editor').open) return;
+      if (!response.ok || typeof data.answer !== 'string') throw new Error(data.error || 'AI chưa trả lời được.');
+      const filled = [];
+      if (!el('alias').checked) {
+        for (const [field, value, label] of [['window', data.context_tokens, 'context'], ['output', data.max_output_tokens, 'đầu ra']]) {
+          const input = el(field);
+          if (input.value || !Number.isSafeInteger(value) || value < 1 || value > Number(input.max)) continue;
+          input.value = value;
+          input.dispatchEvent(new Event('input'));
+          filled.push(label);
+        }
+      }
+      message.textContent = 'AI: ' + data.answer + (filled.length ? ' Đã điền ' + filled.join(' và ') + '. Kiểm tra trước khi lưu.' : '');
+    } catch (error) {
+      if (id === question) message.textContent = error.message || 'AI chưa trả lời được.';
+    } finally {
+      if (id === question) el('ask').disabled = false;
+    }
+  }
+
   function updateFields() {
+    resetAnswer();
     const item = models.find(row => row.name === el('name').value.trim());
     const target = el('target');
     const locked = Boolean(item && !item.model && (item.window_limit || item.configured));
@@ -335,6 +381,10 @@ const ModelCatalogView = (() => {
     el('target').addEventListener('change', updateOutput);
     el('window').addEventListener('input', updateOutput);
     el('output').addEventListener('input', () => { el('output').dataset.manual = '1'; });
+    el('ask').addEventListener('click', askAI);
+    el('editor').addEventListener('close', resetAnswer);
+    el('alias').addEventListener('change', resetAnswer);
+    el('target').addEventListener('change', resetAnswer);
     el('form').addEventListener('submit', save);
     el('cancel').addEventListener('click', () => el('editor').close());
   }
