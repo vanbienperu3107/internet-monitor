@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?models=1" />
   <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -25,6 +25,10 @@
       <a href="#dashboard" class="nav-item active" id="nav-dashboard" data-section="dashboard" title="Dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         <span class="nav-label">Dashboard</span>
+      </a>
+      <a href="#models" class="nav-item" id="nav-models" data-section="models" title="Models">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h2M7 17h2"/></svg>
+        <span class="nav-label">Models</span>
       </a>
       <a href="#scanner" class="nav-item" id="nav-scanner" data-section="scanner" title="Network Scanner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
@@ -629,6 +633,51 @@
         </div>
       </div>
     </section>
+    <section class="section hidden" id="section-models">
+      <div class="section-header"><h1>Models</h1></div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Giới hạn token</span>
+          <div class="card-actions">
+            <input id="models-search" class="input-sm" type="search" placeholder="Tìm model hoặc alias" aria-label="Tìm model hoặc alias">
+            <button type="button" class="btn btn-primary btn-sm" id="models-add" disabled>Thêm mới</button>
+            <button type="button" class="btn btn-outline btn-sm" id="models-refresh">Làm mới</button></div>
+        </div>
+        <p class="small" id="models-status" role="status"></p>
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead><tr><th scope="col">Tên trên CLIProxy</th><th scope="col">Model đích</th><th scope="col">Context tối đa</th><th scope="col">Đầu ra tối đa</th><th scope="col">Bộ đếm</th><th scope="col">Thao tác</th></tr></thead>
+            <tbody id="models-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <dialog id="models-editor" class="card" aria-labelledby="models-title" style="width:min(460px,92vw);color:var(--text-primary);border:1px solid var(--border)">
+        <form method="dialog" id="models-form" class="ora-form">
+          <h2 id="models-title">Cấu hình model</h2>
+          <label>Tên trên CLIProxy
+            <input class="input-sm" id="models-name" required maxlength="128" list="models-names" autocomplete="off">
+          </label>
+          <datalist id="models-names"></datalist>
+          <label>Model đích
+            <select class="input-sm" id="models-target"></select>
+          </label>
+          <label id="models-window-label">Context tối đa
+            <input type="number" class="input-sm" id="models-window" min="1" step="1" required>
+          </label>
+          <label>Đầu ra tối đa (token)
+            <input type="number" class="input-sm" id="models-output" min="1" step="1" placeholder="Chưa có thông tin">
+          </label>
+          <label id="models-enabled-label"><input type="checkbox" id="models-enabled" checked> Bật bộ đếm</label>
+          <p id="models-answer" role="status" class="small" hidden></p>
+          <p id="models-error" role="alert" class="small"></p>
+          <div class="ora-form-actions">
+            <button id="models-ask" type="button" class="btn btn-outline btn-sm">Hỏi AI</button>
+            <button id="models-save" class="btn btn-primary btn-sm" type="submit">Lưu</button>
+            <button id="models-cancel" class="btn btn-outline btn-sm" type="button">Hủy</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
   </main>
 
   <!-- Toast notifications -->
@@ -637,7 +686,7 @@
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="js/utils.js"></script>
-  <script src="js/api.js"></script>
+  <script src="js/api.js?models=4"></script>
   <script src="js/charts.js"></script>
   <script src="js/scanner.js"></script>
   <script src="js/devices.js"></script>
@@ -646,6 +695,7 @@
   <script src="js/live.js"></script>
   <script src="js/traffic.js"></script>
   <script src="js/security.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/model-catalog.js?models=6"></script>
+  <script src="js/app.js?models=1"></script>
 </body>
 </html>
