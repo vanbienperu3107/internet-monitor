@@ -21,6 +21,9 @@ def _public_rows(models):
               "window_limit", "configured")
     rows = [{name: row[name] for name in fields} for row in models]
     for row, source in zip(rows, models):
+        for field in ("provider_max_output_tokens", "output_override"):
+            if field in source:
+                row[field] = source[field]
         if source.get("count_method") in ("auto", "utf8", "openai", "qwen", "anthropic"):
             row["count_method"] = source["count_method"]
         if isinstance(source.get("count_options"), list):
@@ -116,7 +119,7 @@ class ModelCatalogClient:
     def save(self, settings):
         if not self.write_enabled:
             return 403, {"error": "Chưa bật quyền sửa cấu hình"}
-        if settings.keys() - {"count_method"} != {"name", "model", "context_tokens", "enabled", "revision"}:
+        if settings.keys() - {"count_method", "max_output_tokens"} != {"name", "model", "context_tokens", "enabled", "revision"}:
             return 400, {"error": "Cấu hình không hợp lệ"}
         if settings.get("count_method", "auto") not in ("auto", "utf8", "openai", "qwen", "anthropic"):
             return 400, {"error": "Cấu hình không hợp lệ"}
