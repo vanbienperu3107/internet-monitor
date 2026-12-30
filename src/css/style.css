@@ -1497,3 +1497,71 @@ code {
 .sec-action { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sec-alerts { padding: 12px 20px 16px; }
 #sec-limits { padding: 0 4px; }
+
+/* Models editor */
+#models-editor {
+  margin: auto;
+  padding: clamp(16px, 4vw, 24px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+
+#models-editor::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+#models-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 0;
+}
+
+#models-form .input-sm {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  font-size: 14px;
+}
+
+#models-form label[hidden] { display: none; }
+
+#models-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+#models-form #models-alias-label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+#models-error:empty {
+  display: none;
+}
+
+#models-form .ora-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#models-body .model-name {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#models-body .model-name:hover,
+#models-body .model-name:focus-visible {
+  text-decoration: underline;
+}
