@@ -49,6 +49,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   VocsWebtoolView.init();
   AiSshView.init();
   ApiKeysView.init();
+  MemoryReviewView.init();
   ModelCatalogView.init();
   GateProView.init();
   WaReplyView.init();
@@ -160,6 +161,7 @@ function navigateTo(section) {
   if (section === 'vocswebtool') VocsWebtoolView.show();
   if (section === 'aissh') AiSshView.show();
   if (section === 'apikeys') ApiKeysView.show();
+  if (section === 'memoryreview') MemoryReviewView.show();
   if (section === 'models') ModelCatalogView.show();
   if (section === 'gatepro') GateProView.show();
   if (section === 'wareply') WaReplyView.show();

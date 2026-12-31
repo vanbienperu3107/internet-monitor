@@ -30,7 +30,7 @@ from typing import Callable, Dict, Optional, Tuple
 from urllib.parse import parse_qs, unquote
 
 from . import model_catalog
-from . import __version__, ai, aissh, apikeys, apps, audit, bridgerules, channels, config, devices, gatepro, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wareply, wifimgr
+from . import __version__, ai, aissh, apikeys, apps, audit, bridgerules, channels, config, devices, gatepro, memoryreview, metrics, mysqlmcp, netinfo, oraclemcp, standards, survey, uplink, vocswebtool, wareply, wifimgr
 from .traffic import InterfaceSampler
 from . import speedtest as speedtest_mod
 from .diagnostics import Probes, run_diagnostics
@@ -113,7 +113,7 @@ class App:
                  history: Optional[History] = None, collector=None, cfg: Optional[dict] = None,
                  speedtest_fn=None, discover_fn=None, ai_provider=None, traffic=None, usage_fn=None,
                  connections_fn=None, rate_tracker=None, audit_fn=None, upnp_fn=None, wifi_manager=None,
-                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None, key_admin=None,
+                 pinger=None, uplink=None, oracle_admin=None, mysql_admin=None, ssh_admin=None, vocs_admin=None, key_admin=None, memory_review=None,
                  gatepro_admin=None, wareply_admin=None, bridge_admin=None) -> None:
         self.demo = demo
         self.cfg = cfg or config.load()
@@ -155,6 +155,7 @@ class App:
         self.vocs_admin = vocs_admin if vocs_admin is not None else vocswebtool.VocsWebtoolAdmin.from_env()
         self.model_catalog = model_catalog.ModelCatalogClient.from_env()
         self.key_admin = key_admin if key_admin is not None else apikeys.ApiKeyAdmin.from_env()
+        self.memory_review = memory_review if memory_review is not None else memoryreview.MemoryReview.from_env()
         self.gatepro_admin = gatepro_admin if gatepro_admin is not None else gatepro.GateProAdmin.from_env()
         self.wareply_admin = wareply_admin if wareply_admin is not None else wareply.WaReplyAdmin.from_env()
         self.bridge_admin = bridge_admin if bridge_admin is not None else bridgerules.BridgeRulesAdmin.from_env()
@@ -271,6 +272,13 @@ class App:
             return 503, {"error": "SSH admin is not configured (INTERNET_MONITOR_AI_SSH_URL)"}
         return self.ssh_admin.forward(method, path, body)
 
+    def _review(self, method: str, path: str, query, body) -> Tuple[int, dict]:
+        if self.demo:
+            return 400, {"error": "memory review is disabled in demo mode"}
+        if self.memory_review is None:
+            return 503, {"error": "memory review is not configured (INTERNET_MONITOR_MEMORY_REVIEW_URL)"}
+        return self.memory_review.forward(method, path, query, body)
+
     def _keys(self, method: str, path: str, body: Optional[dict]):
         if self.demo:
             return 400, {"error": "API key admin is disabled in demo mode"}
@@ -314,6 +322,8 @@ class App:
             return self._ssh("GET", path, None)
         if path.startswith(apikeys.PREFIX):
             return self._keys("GET", path, None)
+        if path.startswith(memoryreview.PREFIX):
+            return self._review("GET", path, q, None)
         if path.startswith(gatepro.PREFIX):
             return self._gatepro("GET", path, None)
         if path.startswith(wareply.PREFIX):
@@ -500,6 +510,8 @@ class App:
             return self._ssh("POST", path, b)
         if path.startswith(apikeys.PREFIX):
             return self._keys("POST", path, b)
+        if path.startswith(memoryreview.PREFIX):
+            return self._review("POST", path, None, b)
         if path.startswith(gatepro.PREFIX):
             return self._gatepro("POST", path, b)
         if path.startswith(wareply.PREFIX):
