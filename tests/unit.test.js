@@ -273,6 +273,36 @@ test('empty list is one empty page with from = to = 0', () => {
   expect(v.items.length).toBe(0); expect(v.pages).toBe(1); expect(v.from).toBe(0); expect(v.to).toBe(0);
 });
 
+/* ── Duyệt ghi chú ───────────────────────────────────────────── */
+console.log('\nMemoryReviewView');
+{
+  const { MemoryReviewView: MR } = loadBrowserModules(['memoryreview.js'], ['MemoryReviewView'], { escapeHTML });
+  const note = (over = {}) => ({ task_id: 'tid-1', memory_id: 'mem-1', kind: 'observation', category: 'fact', text: 'Port 81', reasons: [], about: [], said_by: ['user'],
+    source_seqs: [3], pinned: false, objective: null, ...over });
+  const form = (over = {}) => ({ text: 'Port 81', category: 'fact', pin: false, replaces: [], ...over });
+  test('approving an unchanged note sends no text', () => expect(MR.decision(note(), form())).toEqual({ task_id: 'tid-1', memory_id: 'mem-1', action: 'approve' }));
+  test('an edited note sends what the user wrote', () => expect(MR.decision(note(), form({ text: ' Port 82 ', category: 'decision', pin: true, replaces: ['mem-0'] })))
+    .toEqual({ task_id: 'tid-1', memory_id: 'mem-1', action: 'approve', text: 'Port 82', category: 'decision', pin: true, replaces: ['mem-0'] }));
+  test('a mask that stays is confirmed, one that he replaced is not', () => {
+    const n = note({ text: 'use [REDACTED:SECRET] as topic', reasons: ['masked'] });
+    expect(MR.decision(n, form({ text: n.text })).masked_ok).toBe(true);
+    expect('masked_ok' in MR.decision(n, form({ text: 'use abc as topic' }))).toBe(false);
+  });
+  test('the marks of the extractor are not part of the note', () => {
+    const n = note({ text: '[unconfirmed, may change an earlier note] Port 81' });
+    expect('text' in MR.decision(n, form())).toBe(false);
+  });
+  test('a withheld turn has no text to approve', () => {
+    const html = MR.card(note({ reasons: ['withheld'], text: '[not sent to a model] ...' }));
+    expect(html.includes('[not sent')).toBe(false); expect(html.includes('data-act="edit"')).toBe(false);
+  });
+  test('note text cannot become markup', () => {
+    const evil = '<img src=x onerror=alert(1)>"';
+    const html = MR.card(note({ text: evil, objective: evil, about: [{ memory_id: evil, category: evil, text: evil, status: 'active' }], reasons: [evil] }));
+    expect(html.includes('<img')).toBe(false);
+  });
+}
+
 /* ═══════════════════════════════════════════════════════════════
    SUMMARY
    ═══════════════════════════════════════════════════════════════ */

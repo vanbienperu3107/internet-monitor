@@ -1669,3 +1669,25 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 #models-body .model-name:focus-visible {
   text-decoration: underline;
 }
+
+/* ── Duyệt ghi chú ──────────────────────────────────────────── */
+.mr-bar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.mr-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.mr-tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.mr-note { padding: 16px 20px; margin-bottom: 12px; }
+.mr-meta { font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; }
+.mr-why { font-size: 13px; color: var(--accent-warn); margin: 0 0 6px; }
+.mr-text { font-size: 15px; line-height: 1.5; margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mr-mask { white-space: nowrap; background: var(--track); color: var(--text-secondary); border-radius: var(--radius-sm); padding: 0 6px; font-size: 13px; }
+.mr-about { font-size: 13px; color: var(--text-secondary); background: var(--bg-input); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px; }
+.mr-about ul { list-style: none; margin: 6px 0 0; padding: 0; color: var(--text-primary); }
+.mr-about li + li { margin-top: 8px; }
+.mr-kind { color: var(--text-secondary); }
+.mr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); }
+.mr-about .mr-check { display: flex; margin-top: 4px; }
+.mr-edit { display: grid; gap: 10px; margin-bottom: 12px; }
+.mr-edit[hidden], #mr-more[hidden] { display: none; }
+.mr-edit label { display: grid; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+.mr-edit .ora-textarea { font: 14px var(--font-sans); }
+.mr-edit select { justify-self: start; }
+.mr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

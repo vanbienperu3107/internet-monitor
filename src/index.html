@@ -80,6 +80,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span class="nav-label">KEY</span>
       </a>
+      <a href="#memoryreview" class="nav-item" id="nav-memoryreview" data-section="memoryreview" title="Duyệt ghi chú" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span class="nav-label">Duyệt ghi chú</span>
+        <span class="badge" id="mr-badge" data-count="0">0</span>
+      </a>
       <a href="#gatepro" class="nav-item" id="nav-gatepro" data-section="gatepro" title="GatePro" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg>
         <span class="nav-label">GatePro</span>
@@ -1347,6 +1352,24 @@
     </section>
 
     <!-- ── WHATSAPP AUTO REPLY SECTION ────────────────────── -->
+    <section class="section hidden" id="section-memoryreview">
+      <div class="section-header">
+        <h1>Duyệt ghi chú</h1>
+        <p>Ghi chú model rút ra từ hội thoại của anh. Ghi chú không qua kiểm tra chỉ đến tay agent sau khi anh duyệt.</p>
+      </div>
+      <div class="mr-bar">
+        <div class="mr-tabs" id="mr-tabs" role="group" aria-label="Lọc ghi chú">
+          <button type="button" class="btn btn-sm btn-outline" data-state="needed" aria-pressed="true">Cần duyệt <span>0</span></button>
+          <button type="button" class="btn btn-sm btn-outline" data-state="passed" aria-pressed="false">Đã qua kiểm tra <span>0</span></button>
+          <button type="button" class="btn btn-sm btn-outline" data-state="approved" aria-pressed="false">Đã duyệt <span>0</span></button>
+          <button type="button" class="btn btn-sm btn-outline" data-state="rejected" aria-pressed="false">Đã bỏ <span>0</span></button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" id="mr-refresh">Tải lại</button>
+      </div>
+      <div id="mr-list" aria-live="polite"><p class="card empty-state">Đang tải…</p></div>
+      <button type="button" class="btn btn-outline" id="mr-more" hidden>Xem thêm</button>
+    </section>
+
     <section class="section hidden" id="section-wareply">
       <div class="section-header">
         <h1>Tự trả lời WhatsApp</h1>
@@ -1557,6 +1580,7 @@
   <script src="js/vocswebtool.js"></script>
   <script src="js/aissh.js?ipsearch=2"></script>
   <script src="js/apikeys.js"></script>
+  <script src="js/memoryreview.js"></script>
   <script src="js/gatepro.js?conn=1"></script>
   <script src="js/wareply.js?v=3"></script>
   <script src="js/bridgerules.js?v=5"></script>
