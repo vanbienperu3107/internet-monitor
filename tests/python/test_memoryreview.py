@@ -1,5 +1,6 @@
 """Duyệt ghi chú: the server forwards only two fixed calls to the Context Gateway and never shows its token."""
 
+import http.client
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -44,7 +45,7 @@ def gw(tmp_path):
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     token = tmp_path / "token"
     token.write_text(TOKEN + "\n")
-    H.review = memoryreview.MemoryReview(f"http://127.0.0.1:{httpd.server_address[1]}", token)
+    H.review = memoryreview.MemoryReview(f"http://127.0.0.1:{httpd.server_address[1]}", token, users=["Boss@example.com"])
     yield H
     httpd.shutdown()
 
@@ -96,4 +97,30 @@ def test_missing_token_and_dead_gateway(gw, tmp_path):
 @pytest.mark.parametrize("url,ok", [("https://gw.example:8443", True), ("http://127.0.0.1:8080", True), ("http://10.0.0.1:8080", False), ("https://u:p@gw", False), ("https://gw/x", False), ("ftp://gw", False)])
 def test_configured_from_env(monkeypatch, url, ok):
     monkeypatch.setenv("INTERNET_MONITOR_MEMORY_REVIEW_URL", url)
+    assert make_app().memory_review is None                  # nobody is named: off
+    monkeypatch.setenv("INTERNET_MONITOR_MEMORY_REVIEW_USERS", "boss@example.com")
     assert (make_app().memory_review is not None) is ok
+
+
+@pytest.mark.parametrize("remote", [False, True])
+def test_only_a_named_person_gets_through(gw, remote, tmp_path):
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(make_app(memory_review=gw.review), remote, static_root=tmp_path))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def ask(method, *emails):
+        conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=5)
+        body = json.dumps({"task_id": "tid-1", "memory_id": MID, "action": "reject"}).encode() if method == "POST" else b""
+        conn.putrequest(method, DECIDE if body else NOTES)
+        for k, v in [(server.API_HEADER, "1"), ("Content-Type", "application/json"), ("Content-Length", str(len(body))), *(("Remote-Email", e) for e in emails)]:
+            conn.putheader(k, v)
+        conn.endheaders(body)
+        return conn.getresponse().status
+    try:
+        for who in ([], [""], ["other@example.com"], ["boss@example.com", "other@example.com"], ["boss@example.com,other@example.com"]):
+            for method in ("GET", "HEAD", "POST"):
+                assert ask(method, *who) == 403
+        assert gw.calls == []
+        assert ask("GET", "boss@example.com") == 200 and ask("POST", "BOSS@example.com") == 200 and len(gw.calls) == 2
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

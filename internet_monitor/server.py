@@ -774,11 +774,17 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
             if not self._host_ok():
                 return self._reply(421, {"error": "invalid Host header"})
             path, query = self._split()
+            if self._not_reviewer(path):
+                return self._reply(403, {"error": "Tài khoản này không có quyền duyệt ghi chú"})
             if path.startswith("/api/") or path == "/metrics":
                 return self._reply(*app.get(path, query))
             return self._static(path)
 
         do_HEAD = do_GET
+
+        def _not_reviewer(self, path: str) -> bool:
+            return (path.startswith(memoryreview.PREFIX) and app.memory_review is not None
+                    and not app.memory_review.allows(self.headers.get_all("Remote-Email")))
 
         def do_POST(self):  # noqa: N802
             from .hub import read_body
@@ -790,6 +796,8 @@ def make_handler(app: App, allow_remote: bool, static_root: Path = STATIC_ROOT):
                 return self._reply(403, {"error": f"missing {API_HEADER} header"})
             origin = self.headers.get("Origin")
             path, _ = self._split()
+            if self._not_reviewer(path):
+                return self._reply(403, {"error": "Tài khoản này không có quyền duyệt ghi chú"})
             catalog_post = path == "/api/v1/model-catalog"
             if catalog_post:
                 allowed = config.env("MODEL_CATALOG_EDITOR_ORIGIN")

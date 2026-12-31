@@ -37,7 +37,6 @@ const MemoryReviewView = (() => {
   const masked = text => text.search(MASK) >= 0;
   // these only say that something is missing, so there is nothing to approve as it stands
   const needsText = n => n.reasons.includes('withheld') || n.reasons.includes('lost') || n.text.startsWith('[words not kept]');
-  const hidden = n => ['failed', 'consent', 'withheld'].some(r => n.reasons.includes(r));       // the Gateway sends these to no agent
   const startText = n => (needsText(n) ? '' : n.text.replace(MARKS, ''));
   const showText = text => escapeHTML(text).replace(MASK, '<mark class="mr-mask" title="Bị che vì nghi là bí mật">đã che</mark>');
 
@@ -68,7 +67,7 @@ const MemoryReviewView = (() => {
       + '</li>').join('');
     return `<article class="card mr-note" data-id="${id}">
       <p class="mr-meta">${escapeHTML([who(n), n.objective].filter(Boolean).join(' · '))}${turns}${n.pinned ? ' · đã ghim' : ''}</p>
-      ${_state === 'needed' ? n.reasons.map(r => `<p class="mr-why">${escapeHTML(REASONS[r] || r)}</p>`).join('') + `<p class="mr-meta">${hidden(n) ? 'Agent chưa thấy ghi chú này' : 'Agent đang thấy ghi chú này'}</p>` : ''}
+      ${_state === 'needed' ? n.reasons.map(r => `<p class="mr-why">${escapeHTML(REASONS[r] || r)}</p>`).join('') + `<p class="mr-meta">${n.held ? 'Agent chưa thấy ghi chú này' : 'Agent đang thấy ghi chú này'}</p>` : ''}
       ${needsText(n) ? '' : `<p class="mr-text">${showText(startText(n))}</p>`}
       ${about ? `<div class="mr-about">Ghi chú cũ liên quan<ul>${about}</ul></div>` : ''}
       ${open ? `<div class="mr-edit" ${needsText(n) ? '' : 'hidden'}>

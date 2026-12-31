@@ -5,7 +5,12 @@ role "memory_reviewer". This side adds the bearer token (read from a root-only f
 sent to the browser) and rebuilds every request from checked fields, so the page cannot be
 used to reach any other path of the Gateway.
 
-Enabled when INTERNET_MONITOR_MEMORY_REVIEW_URL is set. A remote Gateway needs https, with
+Only the people named in INTERNET_MONITOR_MEMORY_REVIEW_USERS (comma separated e-mail addresses)
+get through. Pangolin logs them in and names them in the header Remote-Email. That header is
+worth as much as the way to this server: nginx must let in the Pangolin hosts alone, and a
+process on this machine could forge it.
+
+Enabled when INTERNET_MONITOR_MEMORY_REVIEW_URL and ..._USERS are set. A remote Gateway needs https, with
 its CA in INTERNET_MONITOR_MEMORY_REVIEW_CA_FILE. The token file defaults to
 /etc/internet-monitor/memory-review.token (INTERNET_MONITOR_MEMORY_REVIEW_TOKEN_FILE).
 """
@@ -42,7 +47,7 @@ MESSAGES = {
 
 
 class MemoryReview:
-    def __init__(self, url: str, token_file: Path, opener: Optional[Callable] = None):
+    def __init__(self, url: str, token_file: Path, opener: Optional[Callable] = None, users=()):
         origin = urlsplit(url)
         if (origin.scheme not in ("http", "https") or not origin.hostname or origin.username is not None
                 or origin.query or origin.fragment or origin.path not in ("", "/")):
@@ -51,21 +56,26 @@ class MemoryReview:
             raise ValueError("use HTTPS for a remote gateway")
         self.url = url.rstrip("/")
         self.token_file = token_file
+        self.users = frozenset(u.strip().lower() for u in users if u.strip())
         self.opener = opener or request.build_opener(request.ProxyHandler({}), _NoRedirect()).open
 
     @classmethod
     def from_env(cls) -> Optional["MemoryReview"]:
-        url = config.env("MEMORY_REVIEW_URL")
-        if not url:
+        url, users = config.env("MEMORY_REVIEW_URL"), [u for u in config.env("MEMORY_REVIEW_USERS", "").split(",") if u.strip()]
+        if not url or not users:
             return None
         opener, ca = None, config.env("MEMORY_REVIEW_CA_FILE")
         try:
             if ca:
                 opener = request.build_opener(request.ProxyHandler({}), _NoRedirect(),
                                               request.HTTPSHandler(context=ssl.create_default_context(cafile=ca))).open
-            return cls(url, Path(config.env("MEMORY_REVIEW_TOKEN_FILE", DEFAULT_TOKEN_FILE)), opener)
+            return cls(url, Path(config.env("MEMORY_REVIEW_TOKEN_FILE", DEFAULT_TOKEN_FILE)), opener, users)
         except (OSError, ValueError):
             return None
+
+    def allows(self, emails) -> bool:
+        """emails: every value of the header Remote-Email of one request. Two of them mean that somebody added one."""
+        return emails is not None and len(emails) == 1 and emails[0].strip().lower() in self.users
 
     def forward(self, method: str, path: str, query: Optional[dict] = None, body: Optional[dict] = None) -> Tuple[int, dict]:
         sub = path[len(PREFIX):] if path.startswith(PREFIX) else ""

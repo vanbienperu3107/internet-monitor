@@ -1691,3 +1691,4 @@ button.link { background: none; border: 0; padding: 0; cursor: pointer; font: in
 .mr-edit .ora-textarea { font: 14px var(--font-sans); }
 .mr-edit select { justify-self: start; }
 .mr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#nav-memoryreview[hidden] { display: none; } /* .nav-item's display would otherwise override [hidden] */
